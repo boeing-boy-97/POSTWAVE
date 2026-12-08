@@ -13,7 +13,7 @@ from sqlalchemy.orm import Session
 
 from app.domain.enums import JobStatus, PostStatus
 from app.domain.post_state import apply_transition
-from app.models import ContentPost, PublishingJob
+from app.models import ContentPost, PublishingJob, SocialAccount
 from app.services.notifications import notify
 
 
@@ -28,6 +28,53 @@ def approved_version_jobs(db: Session, post: ContentPost) -> list[PublishingJob]
             )
         )
     )
+
+
+# Plain-language reasons shown to users. Internal codes, account IDs and provider messages never leave the server.
+_REASON_TEXT: dict[str, str] = {
+    "TOKEN_EXPIRED": "the connection needs to be renewed",
+    "TOKEN_UNREADABLE": "the connection needs to be renewed",
+    "ACCOUNT_NOT_CONNECTED": "the account is not connected",
+    "ACCOUNT_DISCONNECTED": "the account is not connected",
+    "PLATFORM_NOT_AVAILABLE": "this platform is not connected on the server yet",
+    "PROVIDER_REJECTED": "the platform rejected this content",
+    "RATE_LIMITED": "the platform rate limit was reached",
+    "PROVIDER_UNAVAILABLE": "the platform was temporarily unavailable",
+    "MAX_ATTEMPTS_EXCEEDED": "all automatic retries were used",
+    "AMBIGUOUS_RESULT": "the platform did not confirm the result",
+    "REVIEW_REQUIRED": "it needs a manual check before it can be retried",
+}
+_ACTION_TEXT: dict[str, str] = {
+    "TOKEN_EXPIRED": "Reconnect the account, then retry.",
+    "TOKEN_UNREADABLE": "Reconnect the account, then retry.",
+    "ACCOUNT_NOT_CONNECTED": "Reconnect the account, then retry.",
+    "ACCOUNT_DISCONNECTED": "Reconnect the account, then retry.",
+    "PROVIDER_REJECTED": "Edit the content, then resubmit for approval.",
+    "RATE_LIMITED": "Retry later.",
+    "PROVIDER_UNAVAILABLE": "Retry later.",
+    "MAX_ATTEMPTS_EXCEEDED": "Retry once the cause is fixed.",
+    "AMBIGUOUS_RESULT": "Check the platform, then mark the result manually.",
+    "REVIEW_REQUIRED": "Check the platform, then mark the result manually.",
+}
+
+
+def _platform_label(db: Session, account_id: str) -> str:
+    account = db.get(SocialAccount, account_id)
+    if account is None:
+        return "A destination"
+    return {"X": "X", "FACEBOOK": "Facebook", "INSTAGRAM": "Instagram", "LINKEDIN": "LinkedIn"}.get(
+        account.platform, account.platform.title()
+    )
+
+
+def _describe_problem(db: Session, job: PublishingJob) -> str:
+    label = _platform_label(db, job.social_account_id)
+    if job.status == JobStatus.NEEDS_REVIEW:
+        return f"{label}: {_REASON_TEXT['REVIEW_REQUIRED']}. {_ACTION_TEXT['REVIEW_REQUIRED']}"
+    code = job.last_error_code or ""
+    reason = _REASON_TEXT.get(code, "the platform did not confirm publishing")
+    action = _ACTION_TEXT.get(code, "Retry the post or check the platform.")
+    return f"{label}: {reason}. {action}"
 
 
 def finalize_post(db: Session, post: ContentPost, now: datetime) -> None:
@@ -56,12 +103,8 @@ def finalize_post(db: Session, post: ContentPost, now: datetime) -> None:
         _notify_author(db, post, kind="post.published", title="Your post was published")
         return
 
-    problems = [
-        f"{job.social_account_id}: {job.status}" + (f" ({job.last_error_code})" if job.last_error_code else "")
-        for job in jobs
-        if job.status != JobStatus.SUCCEEDED
-    ]
-    summary = "; ".join(problems)[:2000]
+    problems = [_describe_problem(db, job) for job in jobs if job.status != JobStatus.SUCCEEDED]
+    summary = " ".join(problems)[:2000]
     if post.status == PostStatus.PUBLISHING:
         apply_transition(post, PostStatus.FAILED)
     post.failure_summary = summary

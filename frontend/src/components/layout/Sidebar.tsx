@@ -125,7 +125,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
               className="w-7 h-7 rounded-md object-cover border border-slate-200 shrink-0"
             />
             <div className="overflow-hidden text-left">
-              <div className="text-xs font-semibold text-slate-900 truncate">{user?.name || 'Alex Vance'}</div>
+              <div className="text-xs font-semibold text-slate-900 truncate">{user?.name || 'Your account'}</div>
               <div className="text-[10px] text-slate-400 truncate">{user?.email}</div>
             </div>
           </div>
@@ -139,12 +139,6 @@ export const Sidebar: React.FC<SidebarProps> = ({
           </button>
         </div>
 
-        <div className="flex items-center justify-between text-[10px] text-slate-400 px-1 font-medium">
-          <span className="flex items-center gap-1">
-            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" /> PostgreSQL Synced
-          </span>
-          <span>Worker: Active</span>
-        </div>
       </div>
     </aside>
   );

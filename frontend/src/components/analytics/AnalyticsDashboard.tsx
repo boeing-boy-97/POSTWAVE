@@ -46,21 +46,21 @@ export const AnalyticsDashboard: React.FC = () => {
     {
       title: 'Total Reach',
       value: metricsOn ? (analytics?.totalReach ?? 0).toLocaleString() : '—',
-      change: metricsOn ? 'Measured across channels' : 'Needs provider analytics (Stage 3)',
+      change: metricsOn ? 'Measured across channels' : 'Available once platforms share metrics',
       icon: Eye,
       color: 'text-indigo-600',
     },
     {
       title: 'Total Impressions',
       value: metricsOn ? (analytics?.totalImpressions ?? 0).toLocaleString() : '—',
-      change: metricsOn ? 'Measured across channels' : 'Needs provider analytics (Stage 3)',
+      change: metricsOn ? 'Measured across channels' : 'Available once platforms share metrics',
       icon: TrendingUp,
       color: 'text-violet-600',
     },
     {
       title: 'Avg Engagement Rate',
       value: metricsOn ? `${analytics?.averageEngagementRate ?? 0}%` : '—',
-      change: metricsOn ? 'Derived from live posts' : 'Needs provider analytics (Stage 3)',
+      change: metricsOn ? 'Derived from live posts' : 'Available once platforms share metrics',
       icon: Heart,
       color: 'text-pink-600',
     },
@@ -79,7 +79,7 @@ export const AnalyticsDashboard: React.FC = () => {
       <PageHeader
         breadcrumb="Intelligence"
         title="Social Performance Analytics"
-        subtitle="Aggregate audience reach, platform distribution, and engagement metrics calculated directly from database records."
+        subtitle="Aggregate audience reach, platform distribution, and engagement metrics as reported by your connected platforms."
       />
 
       {/* KPI Cards Grid */}
@@ -129,10 +129,10 @@ export const AnalyticsDashboard: React.FC = () => {
             </div>
           </div>
 
-          {/* Bar Chart Visualization. Shown only when provider metrics exist. */}
+          {/* Bar chart. Shown only when platform metrics exist. */}
           {!metricsOn && (
             <div className="h-44 flex items-center justify-center text-center text-xs text-slate-500 px-6">
-              No provider analytics collected yet. Charts appear after published posts have metrics from the platform (Stage 3).
+              No platform metrics yet. Charts appear once published posts have engagement data from the platform.
             </div>
           )}
           {metricsOn && (

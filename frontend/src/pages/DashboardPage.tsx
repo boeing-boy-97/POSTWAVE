@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Calendar,
   PenSquare,
@@ -21,6 +21,7 @@ import {
 import { PageHeader } from '../components/layout/PageHeader';
 import { Button } from '../components/ui/Button';
 import { Badge } from '../components/ui/Badge';
+import { api } from '../lib/api';
 
 interface DashboardPageProps {
   analytics: any;
@@ -34,6 +35,15 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
   posts,
   onNavigate,
 }) => {
+  // Accounts that need the user to reconnect. Loaded once; a failure just hides the banner.
+  const [accountsNeedingAttention, setAccountsNeedingAttention] = useState(0);
+  useEffect(() => {
+    api
+      .getAccounts()
+      .then((rows) => setAccountsNeedingAttention(rows.filter((a: any) => a.status === 'EXPIRED').length))
+      .catch(() => setAccountsNeedingAttention(0));
+  }, []);
+
   const scheduledPosts = posts.filter((p) => p.status === 'SCHEDULED');
   const publishedPosts = posts.filter((p) => p.status === 'PUBLISHED' || p.status === 'PARTIALLY_PUBLISHED');
   const failedPosts = posts.filter((p) => p.status === 'FAILED');
@@ -42,7 +52,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
     {
       label: 'Scheduled in Queue',
       value: scheduledPosts.length,
-      subtext: 'Queued for the publishing worker',
+      subtext: 'Waiting for the scheduled time',
       icon: Clock,
       color: 'text-amber-600',
     },
@@ -56,14 +66,14 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
     {
       label: 'Total Audience Reach',
       value: analytics?.totalReach ? analytics.totalReach.toLocaleString() : 'No data',
-      subtext: analytics?.totalReach ? 'From collected provider data' : 'No provider analytics collected yet',
+      subtext: analytics?.totalReach ? 'From connected platforms' : 'No platform metrics yet',
       icon: Eye,
       color: 'text-indigo-600',
     },
     {
       label: 'Avg Engagement Rate',
       value: analytics?.metricsAvailable && analytics?.averageEngagementRate != null ? `${analytics.averageEngagementRate}%` : '—',
-      subtext: analytics?.metricsAvailable ? 'From collected provider data' : 'No provider analytics collected yet',
+      subtext: analytics?.metricsAvailable ? 'From connected platforms' : 'No platform metrics yet',
       icon: Heart,
       color: 'text-pink-600',
     },
@@ -104,6 +114,21 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
           </div>
           <Button variant="danger" size="sm" onClick={() => onNavigate('posts')}>
             Inspect Errors
+          </Button>
+        </div>
+      )}
+
+      {accountsNeedingAttention > 0 && (
+        <div className="p-3.5 rounded-lg bg-amber-50 border border-amber-200 flex items-center justify-between gap-4">
+          <div className="text-xs text-amber-900">
+            <strong>
+              {accountsNeedingAttention} connected account{accountsNeedingAttention > 1 ? 's need' : ' needs'} to be
+              reconnected.
+            </strong>{' '}
+            Posts for {accountsNeedingAttention > 1 ? 'them' : 'it'} cannot be published until then.
+          </div>
+          <Button variant="outline" size="sm" onClick={() => onNavigate('accounts')}>
+            Review accounts
           </Button>
         </div>
       )}
