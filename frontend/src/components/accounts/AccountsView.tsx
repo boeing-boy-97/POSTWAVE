@@ -16,6 +16,7 @@ import {
   RefreshCw
 } from 'lucide-react';
 import { api } from '../../lib/api';
+import { describeAccountType, describeConnectResult } from '../../lib/accountMessages';
 import { useToast } from '../ui/Toast';
 import { PageHeader } from '../layout/PageHeader';
 import { Button } from '../ui/Button';
@@ -51,6 +52,16 @@ export const AccountsView: React.FC = () => {
       .getPlatforms()
       .then((res) => setConnectable(res.connectable || []))
       .catch(() => setConnectable([]));
+
+    // The OAuth callback returns here with the outcome. The server only redirects after it confirmed the account.
+    const params = new URLSearchParams(window.location.search);
+    const status = params.get('status');
+    const platform = params.get('platform');
+    if (status && platform) {
+      const message = describeConnectResult(status, params.get('reason'));
+      if (message) addToast(message, status === 'connected' ? 'success' : 'error');
+      window.history.replaceState(null, '', window.location.pathname);
+    }
   }, []);
 
   const fetchAccounts = async () => {
@@ -158,6 +169,7 @@ export const AccountsView: React.FC = () => {
                         <div className="text-[11px] text-slate-500 font-medium">
                           {platformName(acc.platform)}
                           {acc.accountHandle ? ` · @${acc.accountHandle}` : ''}
+                          {describeAccountType(acc.accountType) ? ` · ${describeAccountType(acc.accountType)}` : ''}
                         </div>
                       </div>
                     </div>
@@ -217,6 +229,12 @@ export const AccountsView: React.FC = () => {
       {/* Platform directory: real availability from the server */}
       <div className="space-y-3 pt-4 border-t border-slate-200">
         <h2 className="text-xs font-bold text-slate-900 uppercase tracking-wider">Platforms</h2>
+
+        {connectable !== null && !canConnect('INSTAGRAM') && (
+          <p className="text-[11px] text-slate-500 leading-relaxed">
+            Instagram connection is unavailable because the server is not set up for Instagram yet.
+          </p>
+        )}
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
           {PLATFORM_DIRECTORY.map((plat) => {

@@ -6,7 +6,8 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "test": "vitest run"
   },
   "dependencies": {
     "@vitejs/plugin-react": "^4.3.4",
@@ -24,5 +25,8 @@
   "allowScripts": {
     "esbuild": true,
     "fsevents": true
+  },
+  "devDependencies": {
+    "vitest": "^2.1.9"
   }
 }

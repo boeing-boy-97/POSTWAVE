@@ -99,6 +99,8 @@ function mapAccount(a: any) {
     platform: a.platform,
     accountName: a.display_name,
     accountHandle: a.handle ?? '',
+    // Only what the platform returned. Follower counts are not shown because they are not returned.
+    accountType: a.account_type ?? null,
     // The UI shows an "expired" state for accounts that need the user to reconnect.
     status: a.status === 'ACTION_REQUIRED' ? 'EXPIRED' : a.status,
     // Only the user-facing message leaves this client mapping; the raw code is not kept.
@@ -218,11 +220,22 @@ export const api = {
   },
 
   /** Creates a draft. When submit is true, the draft is then sent for approval. */
-  async createPost(payload: { content: string; accountIds: string[]; timezone?: string; submit?: boolean }) {
+  async createPost(payload: {
+    content: string;
+    accountIds: string[];
+    timezone?: string;
+    submit?: boolean;
+    mediaUrl?: string | null;
+  }) {
     const wsId = await workspaceId();
     const created = await request(
       `/workspaces/${wsId}/posts`,
-      json({ body: payload.content, account_ids: payload.accountIds, timezone: payload.timezone || 'UTC' }),
+      json({
+        body: payload.content,
+        account_ids: payload.accountIds,
+        timezone: payload.timezone || 'UTC',
+        media_url: payload.mediaUrl || null,
+      }),
       'Failed to create post',
     );
     let post = created;
