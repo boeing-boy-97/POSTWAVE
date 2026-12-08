@@ -11,7 +11,8 @@ import {
   BrainCircuit,
   Zap,
   LogOut,
-  ChevronRight
+  ChevronRight,
+  ShieldCheck
 } from 'lucide-react';
 import { useAuth } from '../../lib/AuthContext';
 
@@ -19,16 +20,27 @@ interface SidebarProps {
   currentTab: string;
   setCurrentTab: (tab: string) => void;
   postCounts?: { scheduled: number; total: number; drafts: number };
+  // Shown only to platform owners. The server decides; this flag only controls visibility.
+  showOwnerTools?: boolean;
 }
 
 export const Sidebar: React.FC<SidebarProps> = ({
   currentTab,
   setCurrentTab,
   postCounts = { scheduled: 0, total: 0, drafts: 0 },
+  showOwnerTools = false,
 }) => {
   const { user, logout } = useAuth();
 
   const sections = [
+    ...(showOwnerTools
+      ? [
+          {
+            title: 'Owner',
+            items: [{ id: 'platform-setup', label: 'Provider Setup', icon: ShieldCheck }],
+          },
+        ]
+      : []),
     {
       title: 'Publishing',
       items: [

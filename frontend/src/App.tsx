@@ -14,6 +14,7 @@ import { AIComposer } from './components/ai/AIComposer';
 import { AccountsView } from './components/accounts/AccountsView';
 import { TemplatesView } from './components/templates/TemplatesView';
 import { AnalyticsDashboard } from './components/analytics/AnalyticsDashboard';
+import { ProviderSetupView } from './components/owner/ProviderSetupView';
 import { api } from './lib/api';
 
 function AppContent() {
@@ -22,12 +23,25 @@ function AppContent() {
   const [posts, setPosts] = useState<any[]>([]);
   const [analytics, setAnalytics] = useState<any>(null);
   const [composerInitialDate, setComposerInitialDate] = useState<string | undefined>(undefined);
+  const [isPlatformOwner, setIsPlatformOwner] = useState(false);
 
   useEffect(() => {
     if (user) {
       refreshData();
     }
   }, [user, currentTab]);
+
+  // Owner tools appear only when the server accepts this user as a platform owner.
+  useEffect(() => {
+    if (!user) {
+      setIsPlatformOwner(false);
+      return;
+    }
+    api
+      .getProviderStatus()
+      .then(() => setIsPlatformOwner(true))
+      .catch(() => setIsPlatformOwner(false));
+  }, [user]);
 
   const refreshData = async () => {
     try {
@@ -73,6 +87,7 @@ function AppContent() {
     <div className="flex min-h-screen bg-slate-50 text-slate-900 font-sans selection:bg-indigo-500 selection:text-white">
       <div className="hidden lg:block">
         <Sidebar
+          showOwnerTools={isPlatformOwner}
           currentTab={currentTab}
           setCurrentTab={(tab) => {
             setComposerInitialDate(undefined);
@@ -139,6 +154,8 @@ function AppContent() {
           )}
 
           {currentTab === 'campaigns' && <CampaignStudioView />}
+
+          {currentTab === 'platform-setup' && isPlatformOwner && <ProviderSetupView />}
 
           {currentTab === 'brand' && <BrandMemoryView />}
 
