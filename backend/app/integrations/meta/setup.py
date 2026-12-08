@@ -11,6 +11,7 @@ from app.core.config import get_settings
 from app.integrations.instagram.connector import InstagramBusinessConnector
 from app.integrations.meta.facebook import FacebookPagesConnector
 from app.integrations.registry import get_connector, register_connector
+from app.integrations.threads.connector import ThreadsConnector
 
 
 def register_configured_connectors() -> list[str]:
@@ -38,4 +39,9 @@ def register_configured_connectors() -> list[str]:
                 )
             )
         registered.append("INSTAGRAM")
+    # Threads has its own app id and secret (Threads use case), separate from the Facebook and Instagram apps.
+    if settings.threads_app_id and settings.threads_app_secret:
+        if get_connector("THREADS") is None:
+            register_connector(ThreadsConnector(app_id=settings.threads_app_id, app_secret=settings.threads_app_secret))
+        registered.append("THREADS")
     return registered

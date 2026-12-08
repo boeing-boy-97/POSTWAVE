@@ -69,6 +69,12 @@ class Settings(BaseSettings):
     instagram_graph_version: str = "v27.0"
     instagram_redirect_uri: str = ""
 
+    # Optional Threads API app (Threads use case in Meta app settings). Separate from Facebook and Instagram.
+    # Without both values the Threads connector is not registered and the UI shows "not configured".
+    threads_app_id: str = ""
+    threads_app_secret: str = ""
+    threads_redirect_uri: str = ""
+
     # Optional Google sign-in (OpenID Connect, server-side). Without both values the "Continue with
     # Google" option is hidden. Redirect URI to register in Google Cloud:
     #   <PUBLIC_API_URL>/api/auth/google/callback
@@ -156,6 +162,12 @@ class Settings(BaseSettings):
     def _instagram_pair(self) -> Settings:
         if bool(self.instagram_app_id) != bool(self.instagram_app_secret):
             raise ValueError("INSTAGRAM_APP_ID and INSTAGRAM_APP_SECRET must be set together.")
+        return self
+
+    @model_validator(mode="after")
+    def _threads_pair(self) -> Settings:
+        if bool(self.threads_app_id) != bool(self.threads_app_secret):
+            raise ValueError("THREADS_APP_ID and THREADS_APP_SECRET must be set together.")
         return self
 
     @model_validator(mode="after")
