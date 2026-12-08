@@ -16,6 +16,7 @@ from app.domain.platform_rules import media_type_for_url, validate_for_platform
 from app.domain.post_state import EDITABLE, apply_transition
 from app.models import ApprovalRequest, ContentPost, ContentVersion, SocialAccount
 from app.models.base import new_id
+from app.services import media_library
 from app.services.audit import record
 from app.services.publishing_jobs import cancel_active_jobs
 from app.services.workspaces import get_post, require_member
@@ -148,6 +149,9 @@ def create_post(
     require_member(db, user_id, workspace_id, Role.WRITERS)
     body = _validate_body(body)
     media = _media_for(media_url)
+    media_library.require_allowed_media(
+        db, user_id=user_id, workspace_id=workspace_id, media_url=media[0] if media else None
+    )
     targets = _validate_targets(
         db,
         user_id=user_id,
@@ -196,6 +200,10 @@ def edit_post(
     now = now or utcnow()
     require_member(db, user_id, workspace_id, Role.WRITERS)
     post = get_post(db, workspace_id, post_id)
+    _media = _media_for(media_url)
+    media_library.require_allowed_media(
+        db, user_id=user_id, workspace_id=workspace_id, media_url=_media[0] if _media else None
+    )
     if post.status not in EDITABLE:
         raise Conflict(
             f"Content in status {post.status} cannot be edited.",

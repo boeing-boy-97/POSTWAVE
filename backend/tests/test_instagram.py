@@ -41,6 +41,7 @@ from app.publishing import worker
 from app.security.vault import get_vault
 from app.services import accounts, approvals, content, scheduling
 from app.services.auth import signup
+from tests.fakes import owned_media
 
 APP_ID = "17890000000000001"
 APP_SECRET = "instagram-test-secret-not-real"
@@ -465,6 +466,7 @@ def team(db):
 
 def _scheduled_instagram_post(db, team, *, media_url="https://cdn.example.com/photo.jpg", body="Hello Instagram"):
     owner, ws, account = team["owner"], team["ws"], team["account"]
+    owned_media(db, user_id=owner.id, workspace_id=ws.id, url=media_url)
     post = content.create_post(
         db,
         user_id=owner.id,
@@ -719,6 +721,7 @@ def test_instagram_post_without_media_is_refused(db, team):
 
 
 def test_instagram_caption_over_the_limit_is_refused(db, team):
+    owned_media(db, user_id=team["owner"].id, workspace_id=team["ws"].id, url="https://cdn.example.com/a.jpg")
     with pytest.raises(Unprocessable) as raised:
         content.create_post(
             db,
@@ -733,6 +736,7 @@ def test_instagram_caption_over_the_limit_is_refused(db, team):
 
 
 def test_media_is_refused_for_platforms_that_cannot_publish_it_yet(db, team):
+    owned_media(db, user_id=team["owner"].id, workspace_id=team["ws"].id, url="https://cdn.example.com/a.jpg")
     facebook = SocialAccount(
         id=new_id(),
         workspace_id=team["ws"].id,
@@ -760,6 +764,7 @@ def test_media_is_refused_for_platforms_that_cannot_publish_it_yet(db, team):
 
 
 def test_media_url_is_stored_on_the_version_and_returned_in_the_post(db, team):
+    owned_media(db, user_id=team["owner"].id, workspace_id=team["ws"].id, url="https://cdn.example.com/a.jpg")
     post = content.create_post(
         db,
         user_id=team["owner"].id,

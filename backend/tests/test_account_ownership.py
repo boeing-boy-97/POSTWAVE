@@ -26,7 +26,7 @@ from app.models.base import new_id
 from app.publishing import worker
 from app.services import accounts, approvals, content, scheduling
 from app.services.auth import signup
-from tests.fakes import FakeConnector
+from tests.fakes import FakeConnector, owned_media
 
 PLATFORM = "INSTAGRAM"
 SCHEDULE_AT = utcnow().replace(microsecond=0) + timedelta(hours=1)
@@ -80,6 +80,7 @@ def _connect(db, user: User, ws: Workspace, code: str) -> SocialAccount:
 
 
 def _post_to(db, user: User, ws: Workspace, account: SocialAccount, body: str = "Hello") -> str:
+    owned_media(db, user_id=user.id, workspace_id=ws.id)
     return content.create_post(
         db,
         user_id=user.id,

@@ -22,6 +22,7 @@ from app.models.base import new_id
 from app.models.social import OAuthToken
 from app.services import accounts, content
 from app.services.auth import signup
+from tests.fakes import owned_media
 
 
 @pytest.fixture()
@@ -50,6 +51,7 @@ def world(db):
     )
     db.commit()
 
+    owned_media(db, user_id=alice.id, workspace_id=ws.id, url="https://cdn.example.com/a.jpg")
     post = content.create_post(
         db,
         user_id=alice.id,

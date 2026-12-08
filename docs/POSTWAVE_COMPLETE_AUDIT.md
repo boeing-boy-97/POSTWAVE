@@ -266,3 +266,13 @@ serves no HTTP), and a full history secret scan.
 - **Docs:** `docs/PROVIDER_STATUS.md`. Environment variables added to `render.yaml` and `backend/.env.example`.
 - **Tests (mock, no network):** 10 backend tests in `test_owner_status.py`. 3 frontend unit tests in
   `providerStatus.test.ts`.
+
+## 10. Stage 4 results (media library)
+
+- **Backend.** `media_assets` table with owner-only RLS (migration `c9d0e1f2a3b4`). Uploads are recorded per
+  user and workspace. List and soft-delete endpoints. Post media must be the caller's own library file or a stock
+  preset. Other URLs are refused, on create and on edit.
+- **Frontend.** The upload call sends the workspace id. No new screen. No CSS changes.
+- **Not done:** library picker in the composer, Cloudinary purge on delete, live Cloudinary verification.
+- **Tests (mock):** 17 tests in `test_media_library.py`. Existing post tests now register an owned asset first.
+- Details: `docs/MEDIA_LIBRARY.md`.

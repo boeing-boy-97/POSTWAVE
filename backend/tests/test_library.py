@@ -148,8 +148,14 @@ def test_upload_fails_explicitly_without_storage(client, monkeypatch):
     monkeypatch.setattr(settings, "cloudinary_api_key", "", raising=False)
     monkeypatch.setattr(settings, "cloudinary_api_secret", "", raising=False)
     headers = _login(client, "up@example.com")
+    ws_id = client.get("/api/workspaces", headers=headers).json()[0]["id"]
 
-    res = client.post("/api/upload", headers=headers, files={"file": ("a.png", b"\x89PNG", "image/png")})
+    res = client.post(
+        "/api/upload",
+        headers=headers,
+        data={"workspace_id": ws_id},
+        files={"file": ("a.png", b"\x89PNG", "image/png")},
+    )
     assert res.status_code == 503
     assert res.json()["code"] == "STORAGE_NOT_CONFIGURED"
 

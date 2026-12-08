@@ -33,6 +33,7 @@ def sign(params: dict[str, str | int], api_secret: str) -> str:
 
 
 async def upload(data: bytes, content_type: str, filename: str) -> dict[str, object]:
+    """Upload to Cloudinary. The response is metadata only. The API secret never leaves the server."""
     settings = get_settings()
     if not (settings.cloudinary_cloud_name and settings.cloudinary_api_key and settings.cloudinary_api_secret):
         raise StorageNotConfigured(
@@ -57,6 +58,10 @@ async def upload(data: bytes, content_type: str, filename: str) -> dict[str, obj
         "publicId": body["public_id"],
         "size": body.get("bytes", len(data)),
         "format": body.get("format", ""),
+        "resourceType": body.get("resource_type", "video" if content_type.startswith("video/") else "image"),
+        "width": body.get("width"),
+        "height": body.get("height"),
+        "duration": body.get("duration"),
     }
 
 

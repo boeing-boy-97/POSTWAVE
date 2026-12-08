@@ -5,6 +5,7 @@ from app.models.audit import AuditLog
 from app.models.content import ApprovalRequest, ContentPost, ContentVersion
 from app.models.identity import User, Workspace, WorkspaceMember
 from app.models.library import AIGeneration, BrandDocument, Campaign, Template
+from app.models.media import MediaAsset
 from app.models.notifications import Notification
 from app.models.ops import WorkerHeartbeat
 from app.models.publishing import PublishingAttempt, PublishingJob
@@ -18,6 +19,7 @@ __all__ = [
     "Campaign",
     "ContentPost",
     "ContentVersion",
+    "MediaAsset",
     "MetricSnapshot",
     "Notification",
     "OAuthState",

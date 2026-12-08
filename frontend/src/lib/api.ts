@@ -376,10 +376,22 @@ export const api = {
     return (await request('/upload/presets', {}, 'Failed to fetch stock presets')).data;
   },
 
+  /** Uploads into the current workspace's media library. Returns the file URL and the library asset id. */
   async uploadMedia(file: File) {
     const formData = new FormData();
     formData.append('file', file);
+    formData.append('workspace_id', await workspaceId());
     const res = await request('/upload', { method: 'POST', body: formData }, 'Failed to upload media');
     return res.url;
+  },
+
+  async getMediaLibrary(): Promise<any[]> {
+    const wsId = await workspaceId();
+    return (await request(`/workspaces/${wsId}/media`, {}, 'Failed to load media library')).assets;
+  },
+
+  async deleteMedia(assetId: string) {
+    const wsId = await workspaceId();
+    return request(`/workspaces/${wsId}/media/${assetId}`, { method: 'DELETE' }, 'Failed to delete media');
   },
 };

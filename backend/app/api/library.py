@@ -14,11 +14,13 @@ from sqlalchemy.orm import Session
 
 from app.api.deps import CurrentUser, DbSession
 from app.core.errors import AppError
+from app.domain.enums import Role
 from app.models import AIGeneration, BrandDocument, Campaign, Template, User
 from app.models.base import new_id
 from app.services import ai as ai_service
-from app.services import library, media
+from app.services import library, media, media_library
 from app.services.library import DEFAULT_BRAND_VOICE
+from app.services.workspaces import require_member
 
 router = APIRouter(prefix="/api")
 
@@ -264,15 +266,30 @@ def presets(user: User = CurrentUser) -> dict[str, Any]:
 @router.post("/upload")
 async def upload(
     file: UploadFile | None = File(default=None),
+    workspace_id: str | None = Form(default=None),
     url: str | None = Form(default=None),
     user: User = CurrentUser,
+    db: Session = DbSession,
 ) -> dict[str, Any]:
+    """Upload one image or video into a workspace's media library. The file is owned by the caller.
+
+    A bare external URL is refused: posts may only use library files or stock presets.
+    """
     if file is None:
         if url:
-            # A reference to an external image the user supplied. Nothing is stored by this server.
-            return {"success": True, "url": url, "format": "url", "size": 0}
+            raise AppError(
+                "Attach media from your media library instead of a link.",
+                code="EXTERNAL_MEDIA_NOT_SUPPORTED",
+            )
         raise AppError("No media file provided.", code="NO_FILE")
+    if not workspace_id:
+        raise AppError("workspace_id is required to store uploads.", code="WORKSPACE_REQUIRED")
+    require_member(db, user.id, workspace_id, Role.WRITERS)  # refuse before any storage cost
     data = await file.read()
+    content_type = file.content_type or "application/octet-stream"
     media.validate(file.content_type, len(data))
-    stored = await media.upload(data, file.content_type or "application/octet-stream", file.filename or "upload")
-    return {"success": True, **stored}
+    stored = await media.upload(data, content_type, file.filename or "upload")
+    asset = media_library.record_upload(
+        db, user_id=user.id, workspace_id=workspace_id, content_type=content_type, stored=stored
+    )
+    return {"success": True, **stored, "assetId": asset.id, "thumbnailUrl": media_library.thumbnail_url(asset)}
