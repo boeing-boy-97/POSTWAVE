@@ -53,6 +53,12 @@ class Settings(BaseSettings):
     meta_app_secret: str = ""
     meta_graph_version: str = "v21.0"
 
+    # Optional Google sign-in (OpenID Connect, server-side). Without both values the "Continue with
+    # Google" option is hidden. Redirect URI to register in Google Cloud:
+    #   <PUBLIC_API_URL>/api/auth/google/callback
+    google_client_id: str = ""
+    google_client_secret: str = ""
+
     # Optional media storage. Without Cloudinary, uploads fail explicitly (no ephemeral local disk).
     cloudinary_cloud_name: str = ""
     cloudinary_api_key: str = ""
@@ -102,6 +108,12 @@ class Settings(BaseSettings):
     def _active_key_present(self) -> Settings:
         if self.encryption_active_key_id not in self.encryption_key_map:
             raise ValueError("ENCRYPTION_ACTIVE_KEY_ID must match one of the ids in ENCRYPTION_KEYS.")
+        return self
+
+    @model_validator(mode="after")
+    def _google_pair(self) -> Settings:
+        if bool(self.google_client_id) != bool(self.google_client_secret):
+            raise ValueError("GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET must be set together.")
         return self
 
     @model_validator(mode="after")

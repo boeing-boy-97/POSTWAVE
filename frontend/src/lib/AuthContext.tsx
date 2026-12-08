@@ -34,6 +34,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   useEffect(() => {
     const initAuth = async () => {
+      // Google sign-in returns the session token in the URL fragment. Fragments are not sent to servers.
+      const fragmentToken = new URLSearchParams(window.location.hash.replace(/^#/, '')).get('token');
+      if (fragmentToken) {
+        localStorage.setItem('postwave_auth_token', fragmentToken);
+        window.history.replaceState(null, '', '/');
+      }
       const storedToken = localStorage.getItem('postwave_auth_token');
       if (storedToken) {
         try {

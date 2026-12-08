@@ -105,6 +105,11 @@ export const api = {
     return request('/auth/signin', json(payload), 'Failed to sign in');
   },
 
+  // Which sign-in options the backend offers. Booleans only; no client IDs or secrets reach the browser.
+  async getAuthProviders(): Promise<{ password: boolean; google: boolean }> {
+    return request('/auth/providers', {}, 'Failed to load sign-in options');
+  },
+
   async getMe() {
     const res = await request('/auth/me', {}, 'Failed to fetch user session');
     return res.user;
