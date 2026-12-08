@@ -14,6 +14,7 @@ from sqlalchemy.orm import Session
 from app.domain.enums import JobStatus, PostStatus
 from app.domain.post_state import apply_transition
 from app.models import ContentPost, PublishingJob
+from app.services.notifications import notify
 
 
 def approved_version_jobs(db: Session, post: ContentPost) -> list[PublishingJob]:
@@ -52,6 +53,7 @@ def finalize_post(db: Session, post: ContentPost, now: datetime) -> None:
         apply_transition(post, PostStatus.PUBLISHED)
         post.published_at = now
         post.failure_summary = None
+        _notify_author(db, post, kind="post.published", title="Your post was published")
         return
 
     problems = [
@@ -63,3 +65,19 @@ def finalize_post(db: Session, post: ContentPost, now: datetime) -> None:
     if post.status == PostStatus.PUBLISHING:
         apply_transition(post, PostStatus.FAILED)
     post.failure_summary = summary
+    _notify_author(db, post, kind="post.failed", title="Your post could not be published")
+
+
+def _notify_author(db: Session, post: ContentPost, *, kind: str, title: str) -> None:
+    """Event-driven notification, written in the same transaction as the status change."""
+    if post.created_by_id is None:
+        return
+    notify(
+        db,
+        workspace_id=post.workspace_id,
+        recipient_ids=[post.created_by_id],
+        kind=kind,
+        title=title,
+        entity_type="content_post",
+        entity_id=post.id,
+    )

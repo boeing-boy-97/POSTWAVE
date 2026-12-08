@@ -200,3 +200,16 @@ class MetricSnapshotOut(_Out):
     unavailable_reason: str | None
     source_endpoint: str
     collected_at: datetime
+
+
+class NotificationOut(_Out):
+    id: str
+    workspace_id: str
+    kind: str
+    title: str
+    body: str
+    entity_type: str
+    entity_id: str
+    channel: Literal["in_app"]
+    created_at: datetime
+    read_at: datetime | None

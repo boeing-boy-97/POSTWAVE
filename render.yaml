@@ -24,6 +24,10 @@ services:
         sync: false # https://your-app.vercel.app
       - key: PUBLIC_API_URL
         sync: false # https://your-app.vercel.app (OAuth redirects go through the Vercel rewrite)
+      - key: META_APP_ID
+        sync: false # optional: Facebook Pages connector is registered only when both Meta values are set
+      - key: META_APP_SECRET
+        sync: false # server-side only; never shown to the frontend
 
   - type: worker
     name: postwave-ai-worker
@@ -46,3 +50,7 @@ services:
         sync: false
       - key: PUBLIC_API_URL
         sync: false
+      - key: META_APP_ID
+        sync: false # must match the web service; the worker publishes to Meta
+      - key: META_APP_SECRET
+        sync: false # must match the web service

@@ -31,6 +31,7 @@ from app.schemas import (
     JobOut,
     MeOut,
     MetricSnapshotOut,
+    NotificationOut,
     PostCreateIn,
     PostEditIn,
     PostOut,
@@ -48,6 +49,7 @@ from app.security.tokens import create_access_token
 from app.services import accounts as accounts_svc
 from app.services import analytics as analytics_svc
 from app.services import approvals, auth, content, publishing_jobs, scheduling
+from app.services import notifications as notifications_svc
 from app.services.workspaces import create_workspace, require_member
 
 router = APIRouter(prefix="/api")
@@ -393,3 +395,25 @@ def list_metric_snapshots(
         db, user_id=user.id, workspace_id=workspace_id, account_id=account_id, metric=metric, limit=limit
     )
     return [MetricSnapshotOut.model_validate(r) for r in rows]
+
+
+@router.get("/workspaces/{workspace_id}/notifications", response_model=list[NotificationOut])
+def list_notifications(
+    workspace_id: str,
+    unread: bool = Query(default=False),
+    limit: int = Query(default=100, ge=1, le=200),
+    user: User = CurrentUser,
+    db: Session = DbSession,
+) -> list[NotificationOut]:
+    rows = notifications_svc.list_for_user(
+        db, user_id=user.id, workspace_id=workspace_id, unread_only=unread, limit=limit
+    )
+    return [NotificationOut.model_validate(r) for r in rows]
+
+
+@router.post("/workspaces/{workspace_id}/notifications/{notification_id}/read", response_model=NotificationOut)
+def read_notification(
+    workspace_id: str, notification_id: str, user: User = CurrentUser, db: Session = DbSession
+) -> NotificationOut:
+    row = notifications_svc.mark_read(db, user_id=user.id, workspace_id=workspace_id, notification_id=notification_id)
+    return NotificationOut.model_validate(row)

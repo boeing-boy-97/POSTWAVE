@@ -282,3 +282,65 @@ def test_api_returns_not_found_for_another_tenants_post(client, world):
         f"/api/workspaces/{world['ws_a'].id}/posts/{world['post'].id}", headers={"Authorization": f"Bearer {token}"}
     )
     assert res.status_code == 404
+
+
+def test_notifications_are_visible_only_to_their_recipient(world):
+    """Alice (owner of A) has a notification in A. Bob, a stranger, and the viewer must not see it."""
+    from app.models import Notification
+
+    setup = session_factory()()
+    set_rls_system(setup)
+    note = Notification(
+        id=new_id(),
+        workspace_id=world["ws_a"].id,
+        user_id=world["alice"].id,
+        kind="approval.requested",
+        title="Private",
+        body="",
+        entity_type="content_post",
+        entity_id=world["post"].id,
+        created_at=utcnow(),
+    )
+    setup.add(note)
+    setup.commit()
+    setup.close()
+
+    alice = as_user(world["alice"].id)
+    try:
+        assert alice.get(Notification, note.id) is not None
+    finally:
+        alice.close()
+    for who in (world["bob"], world["viewer"]):
+        s = as_user(who.id)
+        try:
+            assert s.get(Notification, note.id) is None
+        finally:
+            s.close()
+
+
+def test_a_user_cannot_mark_another_users_notification_read(world):
+    from app.models import Notification
+
+    setup = session_factory()()
+    set_rls_system(setup)
+    note = Notification(
+        id=new_id(),
+        workspace_id=world["ws_a"].id,
+        user_id=world["alice"].id,
+        kind="k",
+        title="t",
+        body="",
+        entity_type="content_post",
+        entity_id="e",
+        created_at=utcnow(),
+    )
+    setup.add(note)
+    setup.commit()
+    setup.close()
+
+    s = as_user(world["viewer"].id)
+    try:
+        assert s.execute(text("UPDATE notifications SET read_at = now() WHERE id = :i"), {"i": note.id}).rowcount == 0
+        s.rollback()
+    finally:
+        s.close()

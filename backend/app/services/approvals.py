@@ -15,6 +15,7 @@ from app.models import ApprovalRequest, ContentPost
 from app.models.base import new_id
 from app.services.audit import record
 from app.services.content import current_version
+from app.services.notifications import notify, notify_approvers
 from app.services.workspaces import get_post, require_member
 
 
@@ -57,6 +58,14 @@ def submit(db: Session, *, user_id: str, workspace_id: str, post_id: str, now: d
         entity_type="content_post",
         entity_id=post.id,
         metadata={"version": version.version_number},
+    )
+    notify_approvers(
+        db,
+        workspace_id=workspace_id,
+        exclude_user_id=user_id,
+        kind="approval.requested",
+        title="A post is waiting for approval",
+        entity_id=post.id,
     )
     db.commit()
     return post
@@ -105,6 +114,16 @@ def approve(
         entity_id=post.id,
         metadata={"version": version_number},
     )
+    if post.created_by_id and post.created_by_id != user_id:
+        notify(
+            db,
+            workspace_id=workspace_id,
+            recipient_ids=[post.created_by_id],
+            kind="approval.approved",
+            title="Your post was approved",
+            entity_type="content_post",
+            entity_id=post.id,
+        )
     db.commit()
     return post
 
@@ -146,6 +165,16 @@ def reject(
         entity_id=post.id,
         metadata={"version": post.latest_version_number},
     )
+    if post.created_by_id and post.created_by_id != user_id:
+        notify(
+            db,
+            workspace_id=workspace_id,
+            recipient_ids=[post.created_by_id],
+            kind="approval.rejected",
+            title="Your post was rejected",
+            entity_type="content_post",
+            entity_id=post.id,
+        )
     db.commit()
     return post
 
