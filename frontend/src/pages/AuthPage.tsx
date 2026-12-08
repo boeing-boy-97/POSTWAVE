@@ -63,10 +63,7 @@ export const AuthPage: React.FC = () => {
     setTimeout(() => setIsShaking(false), 400);
   };
 
-  const [googleEnabled, setGoogleEnabled] = useState(false);
-
   useEffect(() => {
-    api.getAuthProviders().then((p) => setGoogleEnabled(Boolean(p.firebase))).catch(() => setGoogleEnabled(false));
     // The backend sends failed Google sign-ins back here with a short code, never a provider message.
     const code = new URLSearchParams(window.location.search).get('auth_error');
     if (code) {
@@ -394,8 +391,7 @@ export const AuthPage: React.FC = () => {
                 </Button>
               </form>
 
-              {googleEnabled && (
-                <div className="pt-3 space-y-3">
+              <div className="pt-3 space-y-3">
                   <div className="flex items-center gap-3 text-[11px] text-slate-400">
                     <span className="flex-1 h-px bg-slate-200" />
                     or
@@ -409,8 +405,7 @@ export const AuthPage: React.FC = () => {
                   >
                     Continue with Google
                   </button>
-                </div>
-              )}
+              </div>
             </div>
 
             <div className="pt-6 text-center text-[11px] text-slate-400">
