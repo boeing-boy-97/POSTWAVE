@@ -36,6 +36,13 @@ class SignupIn(BaseModel):
         return _check_password(value)
 
 
+class FirebaseSigninIn(BaseModel):
+    # Firebase ID token from the browser SDK. Verified server-side; never trusted as sent.
+    id_token: str = Field(alias="idToken", min_length=20, max_length=8192)
+
+    model_config = ConfigDict(populate_by_name=True)
+
+
 class SigninIn(BaseModel):
     email: str = Field(min_length=3, max_length=320, pattern=EMAIL_PATTERN)
     password: str = Field(min_length=1, max_length=72)

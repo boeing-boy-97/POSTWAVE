@@ -10,6 +10,7 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy import text
 
+from app.api.firebase_auth import router as firebase_auth_router
 from app.api.google_auth import router as google_auth_router
 from app.api.library import router as library_router
 from app.api.oauth import router as oauth_router
@@ -44,6 +45,7 @@ def create_app() -> FastAPI:
     app.include_router(library_router)
     app.include_router(oauth_router)
     app.include_router(google_auth_router)
+    app.include_router(firebase_auth_router)
 
     @app.get("/api/health", tags=["ops"])
     def health() -> dict[str, str]:

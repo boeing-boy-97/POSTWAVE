@@ -77,14 +77,18 @@ def test_providers_hide_google_when_not_configured(monkeypatch):
     monkeypatch.setenv("GOOGLE_CLIENT_SECRET", "")
     get_settings.cache_clear()
     try:
-        assert TestClient(create_app()).get("/api/auth/providers").json() == {"password": True, "google": False}
+        assert TestClient(create_app()).get("/api/auth/providers").json() == {
+            "password": True,
+            "google": False,
+            "firebase": False,
+        }
     finally:
         get_settings.cache_clear()
 
 
 def test_providers_expose_only_booleans_never_secrets(google_on):
     body = TestClient(create_app()).get("/api/auth/providers").json()
-    assert body == {"password": True, "google": True}
+    assert body == {"password": True, "google": True, "firebase": False}
     assert CLIENT_SECRET not in str(body)
 
 

@@ -134,8 +134,13 @@ export const api = {
     return request('/auth/signin', json(payload), 'Failed to sign in');
   },
 
+  // Exchanges a Firebase ID token (verified by the server) for the app's session token.
+  async firebaseSignIn(idToken: string) {
+    return request('/auth/firebase', json({ idToken }), 'Failed to sign in');
+  },
+
   // Which sign-in options the backend offers. Booleans only; no client IDs or secrets reach the browser.
-  async getAuthProviders(): Promise<{ password: boolean; google: boolean }> {
+  async getAuthProviders(): Promise<{ password: boolean; google: boolean; firebase: boolean }> {
     return request('/auth/providers', {}, 'Failed to load sign-in options');
   },
 

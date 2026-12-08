@@ -34,7 +34,7 @@ const AUTH_ERROR_MESSAGES: Record<string, string> = {
 };
 
 export const AuthPage: React.FC = () => {
-  const { signin, signup } = useAuth();
+  const { signin, signup, googleSignin, resetPassword } = useAuth();
   const { addToast } = useToast();
 
   const [mode, setMode] = useState<'signin' | 'signup'>('signin');
@@ -66,7 +66,7 @@ export const AuthPage: React.FC = () => {
   const [googleEnabled, setGoogleEnabled] = useState(false);
 
   useEffect(() => {
-    api.getAuthProviders().then((p) => setGoogleEnabled(Boolean(p.google))).catch(() => setGoogleEnabled(false));
+    api.getAuthProviders().then((p) => setGoogleEnabled(Boolean(p.firebase))).catch(() => setGoogleEnabled(false));
     // The backend sends failed Google sign-ins back here with a short code, never a provider message.
     const code = new URLSearchParams(window.location.search).get('auth_error');
     if (code) {
@@ -108,7 +108,11 @@ export const AuthPage: React.FC = () => {
     try {
       if (mode === 'signup') {
         await signup(name, email, password);
-        addToast('Account registered successfully. Welcome to PostWave!', 'success');
+        // The account must verify its email before it can sign in.
+        addToast('Account created. Check your email for a verification link, then sign in.', 'success');
+        setMode('signin');
+        setPassword('');
+        setConfirmPassword('');
       } else {
         await signin(email, password);
         addToast('Signed in successfully.', 'success');
@@ -125,26 +129,27 @@ export const AuthPage: React.FC = () => {
     if (!forgotEmail.trim()) return;
     setResetLoading(true);
     try {
-      const res = await fetch('/api/auth/forgot-password', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email: forgotEmail }),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Failed to request reset link');
-
-      if (data.resetToken) {
-        setResetToken(data.resetToken);
-        setResetStep(2);
-        addToast('Reset link issued. Enter your new password below.', 'success');
-      } else {
-        addToast(data.message || 'Reset link issued if account exists.', 'info');
-        setShowForgotPassword(false);
-      }
+      await resetPassword(forgotEmail);
+      // Same message whether or not the account exists.
+      addToast('If an account exists for that email, a reset link is on its way.', 'info');
+      setShowForgotPassword(false);
     } catch (err: any) {
       addToast(err.message || 'Failed to request reset', 'error');
     } finally {
       setResetLoading(false);
+    }
+  };
+
+  const handleGoogle = async () => {
+    setError(null);
+    setLoading(true);
+    try {
+      await googleSignin();
+      addToast('Signed in successfully.', 'success');
+    } catch (err: any) {
+      triggerError(err.message || 'Google sign-in failed. Please try again.');
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -396,12 +401,14 @@ export const AuthPage: React.FC = () => {
                     or
                     <span className="flex-1 h-px bg-slate-200" />
                   </div>
-                  <a
-                    href="/api/auth/google/start"
-                    className="w-full inline-flex items-center justify-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+                  <button
+                    type="button"
+                    onClick={handleGoogle}
+                    disabled={loading}
+                    className="w-full inline-flex items-center justify-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-60"
                   >
                     Continue with Google
-                  </a>
+                  </button>
                 </div>
               )}
             </div>
