@@ -3,6 +3,18 @@ import path from 'path';
 
 dotenv.config();
 
+/**
+ * Secrets have no fallback values. A missing or short secret stops startup, so the
+ * app can never run with a publicly known key.
+ */
+function requireSecret(name: string): string {
+  const value = process.env[name] || '';
+  if (value.length < 32) {
+    throw new Error(`${name} must be set to a random value of at least 32 characters. Refusing to start.`);
+  }
+  return value;
+}
+
 export const config = {
   env: process.env.NODE_ENV || 'development',
   port: parseInt(process.env.PORT || '8000', 10),
@@ -11,10 +23,10 @@ export const config = {
 
   // Authentication & Security
   jwt: {
-    secret: process.env.JWT_SECRET || 'super-secret-production-jwt-key-2026-scheduler',
+    secret: requireSecret('JWT_SECRET'),
     expiresIn: process.env.JWT_EXPIRES_IN || '7d',
   },
-  encryptionKey: process.env.ENCRYPTION_KEY || 'super-secure-production-encryption-key-32-chars!!',
+  encryptionKey: requireSecret('ENCRYPTION_KEY'),
 
   // Social Integrations
   instagram: {

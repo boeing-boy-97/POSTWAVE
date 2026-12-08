@@ -6,7 +6,10 @@ const AUTH_TAG_LENGTH = 16;
 
 // Derive a 32-byte key from the secret or use a fallback for dev
 const getEncryptionKey = (): Buffer => {
-  const secret = process.env.ENCRYPTION_KEY || process.env.JWT_SECRET || 'super-secure-production-encryption-key-32-chars!!';
+  const secret = process.env.ENCRYPTION_KEY || '';
+  if (secret.length < 32) {
+    throw new Error('ENCRYPTION_KEY must be set to a random value of at least 32 characters.');
+  }
   return crypto.createHash('sha256').update(secret).digest();
 };
 

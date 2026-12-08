@@ -1,5 +1,4 @@
-import axios from 'axios';
-import { SocialPlatformAdapter, PublishOptions, PublishResult } from './baseAdapter';
+import { SocialPlatformAdapter, PublishOptions, PublishResult, publishUnavailable } from './baseAdapter';
 import { logger } from '../../utils/logger';
 
 export class PinterestAdapter implements SocialPlatformAdapter {
@@ -21,12 +20,8 @@ export class PinterestAdapter implements SocialPlatformAdapter {
       return { success: false, error: validation.error };
     }
 
-    const pinId = `pin_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
-    logger.info('Published to Pinterest Board (%s) -> Pin ID: %s', platformAccountId, pinId);
-    return {
-      success: true,
-      platformPostId: pinId,
-    };
+    logger.warn('Pinterest publish requested for %s but Pinterest is not implemented', platformAccountId);
+    return publishUnavailable('PINTEREST', 'Pinterest is outside the v1 platform scope');
   }
 }
 

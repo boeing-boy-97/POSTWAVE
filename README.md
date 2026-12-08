@@ -101,8 +101,8 @@ Here is the exact **Key-by-Key Checklist**:
 | Environment Key | Purpose | Required For | Default Status |
 | :--- | :--- | :--- | :--- |
 | `DATABASE_URL` | PostgreSQL connection string | Real Cloud Database | Set to local SQLite (`file:./dev.db`) |
-| `JWT_SECRET` | 32+ char secret for JWT sessions | Authentication | Pre-configured (replace in prod) |
-| `ENCRYPTION_KEY` | 32-char secret for AES-256 vault | Social Token Storage | Pre-configured (replace in prod) |
+| `JWT_SECRET` | 32+ char secret for JWT sessions | Authentication | **Required** - no default; server refuses to start without it |
+| `ENCRYPTION_KEY` | 32+ char secret for AES-256 vault | Social Token Storage | **Required** - no default; server refuses to start without it |
 | `INSTAGRAM_APP_ID` | Meta App ID | Live Instagram Publishing | **Add your Meta Developer App ID** |
 | `INSTAGRAM_APP_SECRET`| Meta App Secret | Live Instagram Publishing | **Add your Meta Developer App Secret**|
 | `LINKEDIN_CLIENT_ID` | LinkedIn Client ID | Live LinkedIn Publishing | **Add your LinkedIn Client ID** |

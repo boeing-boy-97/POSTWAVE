@@ -6,7 +6,8 @@
   "scripts": {
     "build": "tsc",
     "start": "node dist/index.js",
-    "dev": "ts-node src/index.ts"
+    "dev": "ts-node src/index.ts",
+    "test": "TS_NODE_TRANSPILE_ONLY=1 node --require ts-node/register --test src/tests/stage0.test.ts"
   },
   "dependencies": {
     "@prisma/client": "5.22.0",

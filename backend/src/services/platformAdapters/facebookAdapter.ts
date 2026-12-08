@@ -1,4 +1,4 @@
-import { SocialPlatformAdapter, PublishOptions, PublishResult } from './baseAdapter';
+import { SocialPlatformAdapter, PublishOptions, PublishResult, publishUnavailable } from './baseAdapter';
 import { logger } from '../../utils/logger';
 
 export class FacebookAdapter implements SocialPlatformAdapter {
@@ -9,9 +9,8 @@ export class FacebookAdapter implements SocialPlatformAdapter {
   }
 
   async publish(accessToken: string, platformAccountId: string, content: string, options?: PublishOptions): Promise<PublishResult> {
-    const postId = `fb_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`;
-    logger.info('Published to Facebook Page (%s) -> Post ID: %s', platformAccountId, postId);
-    return { success: true, platformPostId: postId };
+    logger.warn('Facebook publish requested for Page %s but Facebook Page publishing is not implemented yet', platformAccountId);
+    return publishUnavailable('FACEBOOK', 'Page publishing is not implemented yet (awaiting Phase 3 integration)');
   }
 }
 
@@ -26,9 +25,7 @@ export class TikTokAdapter implements SocialPlatformAdapter {
   }
 
   async publish(accessToken: string, platformAccountId: string, content: string, options?: PublishOptions): Promise<PublishResult> {
-    const publishId = `tt_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`;
-    logger.info('Dispatched to TikTok Creator Video Feed (%s) -> Publish ID: %s', platformAccountId, publishId);
-    return { success: true, platformPostId: publishId };
+    return publishUnavailable('TIKTOK', 'Content Posting API access requires TikTok developer approval and audit');
   }
 }
 
@@ -43,9 +40,7 @@ export class ThreadsAdapter implements SocialPlatformAdapter {
   }
 
   async publish(accessToken: string, platformAccountId: string, content: string, options?: PublishOptions): Promise<PublishResult> {
-    const threadId = `th_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`;
-    logger.info('Published to Meta Threads (@%s) -> Thread ID: %s', platformAccountId, threadId);
-    return { success: true, platformPostId: threadId };
+    return publishUnavailable('THREADS', 'Threads publishing is not implemented and is outside the v1 platform scope');
   }
 }
 

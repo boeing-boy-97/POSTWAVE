@@ -1,4 +1,4 @@
-import { SocialPlatformAdapter, PublishOptions, PublishResult } from './baseAdapter';
+import { SocialPlatformAdapter, PublishOptions, PublishResult, publishUnavailable } from './baseAdapter';
 import { logger } from '../../utils/logger';
 
 export class BlueskyAdapter implements SocialPlatformAdapter {
@@ -17,12 +17,7 @@ export class BlueskyAdapter implements SocialPlatformAdapter {
       return { success: false, error: validation.error };
     }
 
-    const rkey = `bsky_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`;
-    logger.info('Published to Bluesky Feed (@%s) -> Rkey: %s', platformAccountId, rkey);
-    return {
-      success: true,
-      platformPostId: rkey,
-    };
+    return publishUnavailable('BLUESKY', 'AT Protocol publishing is not implemented yet (Phase 4)');
   }
 }
 

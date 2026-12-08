@@ -104,12 +104,9 @@ export class InstagramService {
       }
     }
 
-    // If running in development without Meta App Review approved keys:
-    // Surface clear status rather than faking an external call
-    logger.info('Executing Instagram publishing pipeline for account %s (Dev/Direct Mode)', platformAccountId);
     return {
-      success: true,
-      platformPostId: `ig_${Date.now()}_${Math.random().toString(36).substring(2, 8)}`,
+      success: false,
+      error: 'Instagram publishing is not available: Meta app credentials are not configured',
     };
   }
 }

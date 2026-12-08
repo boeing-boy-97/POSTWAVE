@@ -5,6 +5,13 @@ import { encryptToken } from '../src/utils/encryption';
 const prisma = new PrismaClient();
 
 async function main() {
+  // Demo seed data is NOT real account data (fixed password, illustrative post IDs).
+  // It only runs when explicitly requested for local development.
+  if (process.env.ALLOW_DEMO_SEED !== 'true') {
+    console.log('Seed skipped: set ALLOW_DEMO_SEED=true to create local demo data (never run in production).');
+    return;
+  }
+
   const existing = await prisma.user.findUnique({
     where: { email: 'creator@modernstudio.ai' },
   });
@@ -70,36 +77,6 @@ async function main() {
         create: [
           { accountId: igAccount.id, platform: 'INSTAGRAM', platformPostId: 'ig_post_98214', status: 'PUBLISHED', publishedAt: new Date(Date.now() - 2 * 86400 * 1000) },
           { accountId: liAccount.id, platform: 'LINKEDIN', platformPostId: 'urn:li:share:1829471', status: 'PUBLISHED', publishedAt: new Date(Date.now() - 2 * 86400 * 1000) },
-        ],
-      },
-      analytics: {
-        create: [
-          {
-            userId: user.id,
-            accountId: igAccount.id,
-            platform: 'INSTAGRAM',
-            impressions: 14200,
-            reach: 11500,
-            likes: 840,
-            comments: 112,
-            shares: 64,
-            clicks: 210,
-            engagementRate: 8.8,
-            recordedAt: new Date(Date.now() - 2 * 86400 * 1000),
-          },
-          {
-            userId: user.id,
-            accountId: liAccount.id,
-            platform: 'LINKEDIN',
-            impressions: 8900,
-            reach: 6700,
-            likes: 400,
-            comments: 72,
-            shares: 28,
-            clicks: 145,
-            engagementRate: 7.2,
-            recordedAt: new Date(Date.now() - 2 * 86400 * 1000),
-          },
         ],
       },
     },

@@ -661,11 +661,10 @@ export const PostComposer: React.FC<PostComposerProps> = ({
                 <div className="flex items-center gap-2">
                   <img src="/logo.png" alt="Logo" className="w-8 h-8 rounded object-cover border border-slate-200 bg-white p-0.5" />
                   <div>
-                    <div className="text-xs font-bold text-slate-900 leading-tight">Nexus Tech Innovations</div>
-                    <div className="text-[10px] text-slate-500">14,890 followers • 1d • <Globe className="w-2.5 h-2.5 inline" /></div>
+                    <div className="text-xs font-bold text-slate-900 leading-tight">Your LinkedIn account</div>
+                    <div className="text-[10px] text-slate-500">Preview only • <Globe className="w-2.5 h-2.5 inline" /></div>
                   </div>
                 </div>
-                <span className="text-blue-600 font-bold text-xs">+ Follow</span>
               </div>
 
               <div className="text-xs text-slate-800 whitespace-pre-line leading-relaxed font-normal">
