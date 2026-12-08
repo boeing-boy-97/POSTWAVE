@@ -1,6 +1,6 @@
 from datetime import datetime
 
-from sqlalchemy import CheckConstraint, DateTime, ForeignKey, String, Text, UniqueConstraint
+from sqlalchemy import Boolean, CheckConstraint, DateTime, ForeignKey, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.database.base import Base
@@ -34,6 +34,13 @@ class SocialAccount(Base, TimestampMixin):
     connected_by_id: Mapped[str | None] = mapped_column(
         String(36), ForeignKey("users.id", ondelete="SET NULL"), nullable=True
     )
+    # The only user who may view, publish through, reconnect, or disconnect this account. NULL means
+    # the owner is unknown: nobody can use the account until its real owner claims it through OAuth.
+    owner_user_id: Mapped[str | None] = mapped_column(
+        String(36), ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True
+    )
+    ownership_resolution_required: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    account_type: Mapped[str | None] = mapped_column(String(32), nullable=True)
     connected_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     disconnected_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 

@@ -20,18 +20,19 @@ import random
 from datetime import datetime, timedelta
 from typing import Any
 
-from sqlalchemy import and_, or_, select
+from sqlalchemy import and_, func, or_, select
 from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
 from app.core.time import utcnow
-from app.domain.enums import AccountStatus, AttemptOutcome, JobStatus, PostStatus
+from app.domain.enums import AccountStatus, AttemptOutcome, JobStatus, PostStatus, Role
 from app.domain.post_state import apply_transition
 from app.integrations.base import (
     Connector,
     ProviderAmbiguous,
     ProviderAuthError,
     ProviderError,
+    ProviderPending,
     ProviderRateLimited,
     ProviderRejected,
     ProviderTransient,
@@ -47,12 +48,15 @@ from app.publishing.finalize import finalize_post
 from app.security.vault import VaultError, get_vault
 from app.services.accounts import active_token, store_tokens
 from app.services.publishing_jobs import next_attempt_number
+from app.services.workspaces import membership_for
 
 logger = logging.getLogger("socialpilot.worker")
 
 BACKOFF_BASE_SECONDS = 30
 BACKOFF_CAP_SECONDS = 3600
-TOKEN_REFRESH_MARGIN = timedelta(seconds=60)
+# A container still processing is polled again after this delay. Polls do not count as failures.
+PROCESSING_POLL_SECONDS = 30
+MAX_PROCESSING_POLLS = 60  # about 30 minutes; Instagram containers expire well before a day
 _MAX_RESPONSE_CHARS = 4000
 _SENSITIVE_RESPONSE_KEYS = ("token", "secret", "password", "authorization")
 
@@ -247,7 +251,7 @@ def _usable_access_token(db: Session, account: SocialAccount, connector: Connect
     if row is None:
         raise ProviderAuthError("No active token is stored for this account. Reconnect it.")
     vault = get_vault()
-    if row.access_expires_at is not None and row.access_expires_at <= now + TOKEN_REFRESH_MARGIN:
+    if row.access_expires_at is not None and row.access_expires_at <= now + connector.REFRESH_MARGIN:
         if row.refresh_token_ct is None:
             raise ProviderAuthError("The access token expired and cannot be refreshed. Reconnect the account.")
         refresh = vault.decrypt(row.refresh_token_ct, context=f"oauth_token:{row.id}:refresh")
@@ -272,6 +276,16 @@ def _usable_access_token(db: Session, account: SocialAccount, connector: Connect
 # ---------------------------------------------------------------------------
 # Processing
 # ---------------------------------------------------------------------------
+def _owner_problem(db: Session, account: SocialAccount) -> str | None:
+    """Return an error code if the account's owner can no longer publish through it."""
+    if account.owner_user_id is None:
+        return "ACCOUNT_OWNER_UNRESOLVED"
+    membership = membership_for(db, account.owner_user_id, account.workspace_id)
+    if membership is None or membership.role not in Role.APPROVERS:
+        return "ACCOUNT_OWNER_UNAVAILABLE"
+    return None
+
+
 def process_job(db: Session, job: PublishingJob, now: datetime) -> None:
     post = db.get(ContentPost, job.post_id)
     account = db.get(SocialAccount, job.social_account_id)
@@ -300,6 +314,22 @@ def process_job(db: Session, job: PublishingJob, now: datetime) -> None:
             outcome=AttemptOutcome.AUTH_ERROR,
             code="ACCOUNT_NOT_CONNECTED",
             message="The account is no longer connected. Reconnect it and publish again.",
+        )
+        _finalize_for(db, job, now)
+        db.commit()
+        return
+
+    owner_problem = _owner_problem(db, account)
+    if owner_problem is not None:
+        # Ownership is checked again at execution time. No token is read and no provider is called.
+        _close(
+            db,
+            job,
+            now,
+            status=JobStatus.FAILED_PERMANENT,
+            outcome=AttemptOutcome.AUTH_ERROR,
+            code=owner_problem,
+            message="This account no longer has an active owner in the workspace. Reconnect it to publish.",
         )
         _finalize_for(db, job, now)
         db.commit()
@@ -400,11 +430,19 @@ def _publish(
         result = connector.publish(
             token,
             account.provider_account_id,
-            PublishRequest(body=version.body, idempotency_key=job.idempotency_key),
+            PublishRequest(
+                body=version.body,
+                idempotency_key=job.idempotency_key,
+                media_url=version.media_url,
+                media_type=version.media_type,
+                container_id=job.provider_container_id,
+            ),
         )
         if not result.provider_post_id:
             raise ProviderAmbiguous("The platform reported success without returning a post id.")
         _mark_succeeded(db, job, now, result, AttemptOutcome.SUCCESS)
+    except ProviderPending as exc:
+        _set_processing(db, job, now, exc)
     except ProviderAmbiguous as exc:
         _close(
             db,
@@ -487,6 +525,31 @@ def _publish(
             message=type(exc).__name__,
         )
         job.available_at = now
+
+
+def _set_processing(db: Session, job: PublishingJob, now: datetime, exc: ProviderPending) -> None:
+    """The platform is still processing an upload. Keep the container and poll again later."""
+    job.provider_container_id = exc.container_id
+    polls = db.scalar(
+        select(func.count())
+        .select_from(PublishingAttempt)
+        .where(PublishingAttempt.job_id == job.id, PublishingAttempt.outcome == AttemptOutcome.PROCESSING)
+    )
+    if (polls or 0) >= MAX_PROCESSING_POLLS:
+        _close(
+            db,
+            job,
+            now,
+            status=JobStatus.FAILED_PERMANENT,
+            outcome=AttemptOutcome.REJECTED,
+            code="PROCESSING_TIMEOUT",
+            message="The platform did not finish processing the media in time. Publish again to retry.",
+        )
+        return
+    # A processing poll is not a failure, so it does not use up the retry budget.
+    job.attempt_count = max(job.attempt_count - 1, 0)
+    _close(db, job, now, status=JobStatus.RETRY_WAIT, outcome=AttemptOutcome.PROCESSING, code=exc.code)
+    job.available_at = now + timedelta(seconds=PROCESSING_POLL_SECONDS)
 
 
 def _reconcile(

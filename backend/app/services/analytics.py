@@ -25,7 +25,7 @@ from app.integrations.registry import get_connector
 from app.models import MetricSnapshot, SocialAccount
 from app.models.base import new_id
 from app.security.vault import get_vault
-from app.services.accounts import active_token, get_account
+from app.services.accounts import active_token, get_owned_account
 from app.services.audit import record
 from app.services.workspaces import require_member
 
@@ -55,7 +55,7 @@ def collect_account_metrics(
 ) -> list[MetricSnapshot]:
     now = now or utcnow()
     require_member(db, user_id, workspace_id, Role.ALL)
-    account = get_account(db, workspace_id=workspace_id, account_id=account_id)
+    account = get_owned_account(db, user_id=user_id, workspace_id=workspace_id, account_id=account_id)
     if account.status == AccountStatus.DISCONNECTED:
         raise Conflict("This account is disconnected. Reconnect it to collect metrics.", code="ACCOUNT_NOT_CONNECTED")
 

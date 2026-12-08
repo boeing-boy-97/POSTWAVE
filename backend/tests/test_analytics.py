@@ -40,6 +40,7 @@ def _account(db, user, ws, *, platform="FACEBOOK", status=AccountStatus.CONNECTE
         status=status,
         connected_at=utcnow(),
         connected_by_id=user.id,
+        owner_user_id=user.id,
     )
     db.add(account)
     db.flush()

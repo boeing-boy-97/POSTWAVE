@@ -31,6 +31,7 @@ def _account(db, ws, platform="LINKEDIN", provider_id="acct-li"):
         display_name=platform,
         status=AccountStatus.CONNECTED,
         connected_at=utcnow(),
+        owner_user_id=ws.created_by_id,
     )
     db.add(acc)
     db.commit()

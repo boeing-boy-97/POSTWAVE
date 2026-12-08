@@ -16,6 +16,7 @@ from sqlalchemy.orm import Session
 
 from app.core.errors import Conflict, NotFound, Unprocessable
 from app.domain.enums import AccountStatus, AttemptOutcome, JobStatus, Role
+from app.domain.platform_rules import validate_for_platform
 from app.models import ContentPost, ContentVersion, PublishingAttempt, PublishingJob, SocialAccount
 from app.models.base import new_id
 from app.publishing.finalize import finalize_post
@@ -39,22 +40,31 @@ def next_attempt_number(db: Session, job_id: str) -> int:
 def ensure_jobs_for_version(
     db: Session,
     *,
+    actor_user_id: str,
     post: ContentPost,
     version: ContentVersion,
     available_at: datetime,
     max_attempts: int,
 ) -> list[PublishingJob]:
-    """Create or re-queue the jobs for an approved version. Safe to call repeatedly."""
+    """Create or re-queue the jobs for an approved version. Safe to call repeatedly.
+
+    Only accounts owned by the acting user can be scheduled or published. An approver who is not the
+    owner cannot push another member's account to publish, even though they may approve the content.
+    """
     jobs: list[PublishingJob] = []
     for account_id in target_ids(version):
         account = db.get(SocialAccount, account_id)
-        if account is None or account.workspace_id != post.workspace_id:
-            raise Unprocessable("A target account no longer exists.", code="ACCOUNT_NOT_FOUND")
+        if account is None or account.workspace_id != post.workspace_id or account.owner_user_id != actor_user_id:
+            raise Unprocessable(
+                "One or more selected accounts are not available to you. Choose accounts you connected.",
+                code="ACCOUNT_NOT_FOUND",
+            )
         if account.status != AccountStatus.CONNECTED:
             raise Unprocessable(
                 f"Account {account.handle or account.display_name} is not connected. Reconnect it before publishing.",
                 code="ACCOUNT_NOT_CONNECTED",
             )
+        validate_for_platform(account.platform, version.body, version.media_type)
 
         key = idempotency_key(post.id, version.version_number, account_id)
         job = db.scalar(select(PublishingJob).where(PublishingJob.idempotency_key == key))
@@ -96,6 +106,8 @@ def ensure_jobs_for_version(
             job.last_error_message = None
             job.locked_by = None
             job.locked_until = None
+            # A container from a failed or stale attempt is never reused. A fresh one is created.
+            job.provider_container_id = None
         jobs.append(job)
     db.flush()
     return jobs

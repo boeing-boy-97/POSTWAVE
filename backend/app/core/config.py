@@ -53,6 +53,15 @@ class Settings(BaseSettings):
     meta_app_secret: str = ""
     meta_graph_version: str = "v21.0"
 
+    # Optional Instagram API with Instagram Login (Business Login for Instagram). It has its own Instagram
+    # App ID and secret, shown in the Instagram app settings, which are separate from the Facebook app.
+    # Without both values the Instagram connector is not registered and the UI shows "not configured".
+    # The redirect URI, when set, must match one entry registered in Instagram Business Login settings.
+    instagram_app_id: str = ""
+    instagram_app_secret: str = ""
+    instagram_graph_version: str = "v27.0"
+    instagram_redirect_uri: str = ""
+
     # Optional Google sign-in (OpenID Connect, server-side). Without both values the "Continue with
     # Google" option is hidden. Redirect URI to register in Google Cloud:
     #   <PUBLIC_API_URL>/api/auth/google/callback
@@ -127,6 +136,12 @@ class Settings(BaseSettings):
     def _meta_pair(self) -> Settings:
         if bool(self.meta_app_id) != bool(self.meta_app_secret):
             raise ValueError("META_APP_ID and META_APP_SECRET must be set together.")
+        return self
+
+    @model_validator(mode="after")
+    def _instagram_pair(self) -> Settings:
+        if bool(self.instagram_app_id) != bool(self.instagram_app_secret):
+            raise ValueError("INSTAGRAM_APP_ID and INSTAGRAM_APP_SECRET must be set together.")
         return self
 
     @model_validator(mode="after")

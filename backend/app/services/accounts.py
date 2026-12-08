@@ -19,7 +19,7 @@ from app.security.pkce import code_challenge_s256, hash_state, new_code_verifier
 from app.security.vault import get_vault
 from app.services.audit import record
 from app.services.publishing_jobs import cancel_jobs_for_account
-from app.services.workspaces import require_member
+from app.services.workspaces import membership_for, require_member
 
 
 def normalize_platform(platform: str) -> str:
@@ -30,7 +30,11 @@ def normalize_platform(platform: str) -> str:
 
 
 def redirect_uri_for(platform: str) -> str:
-    base = get_settings().public_api_url.rstrip("/")
+    settings = get_settings()
+    if platform == Platform.INSTAGRAM and settings.instagram_redirect_uri:
+        # Must match exactly one OAuth redirect URI registered in the Instagram app settings.
+        return settings.instagram_redirect_uri
+    base = settings.public_api_url.rstrip("/")
     return f"{base}/api/oauth/{platform.lower()}/callback"
 
 
@@ -47,7 +51,8 @@ def start_connection(
     db: Session, *, user_id: str, workspace_id: str, platform: str, now: datetime | None = None
 ) -> str:
     platform = normalize_platform(platform)
-    require_member(db, user_id, workspace_id, Role.APPROVERS)
+    # Any writer may connect an account they will own. Scheduling and publishing stay approver-only.
+    require_member(db, user_id, workspace_id, Role.WRITERS)
     connector = _require_connector(platform)
 
     now = now or utcnow()
@@ -107,7 +112,7 @@ def complete_connection(
         raise _state_error()
     db.commit()
 
-    require_member(db, consumed.user_id, consumed.workspace_id, Role.APPROVERS)
+    require_member(db, consumed.user_id, consumed.workspace_id, Role.WRITERS)
     verifier = get_vault().decrypt(consumed.code_verifier_ct, context=f"oauth_state:{consumed.id}:verifier")
     connector = _require_connector(platform)
 
@@ -128,6 +133,8 @@ def complete_connection(
             SocialAccount.provider_account_id == info.provider_account_id,
         )
     )
+    action = "account.connected"
+    metadata: dict[str, object] = {"platform": platform}
     if account is None:
         account = SocialAccount(
             id=new_id(),
@@ -135,10 +142,34 @@ def complete_connection(
             platform=platform,
             provider_account_id=info.provider_account_id,
             connected_at=now,
+            owner_user_id=consumed.user_id,
         )
         db.add(account)
+    elif account.owner_user_id == consumed.user_id:
+        # The owner reconnects their own account: same record, new token.
+        metadata["reconnected"] = True
+    elif account.owner_user_id is None and account.ownership_resolution_required:
+        # Unknown-owner record from the migration. The person who proves control through OAuth claims it.
+        action = "account.ownership_claimed"
+        account.owner_user_id = consumed.user_id
+        account.ownership_resolution_required = False
+    elif _can_reassign(db, account):
+        # The previous owner disconnected it, or is no longer a member. Ownership moves only through this
+        # explicit, audited connection by the new owner. The old owner is recorded in the audit trail.
+        action = "account.ownership_reassigned"
+        metadata["previous_owner_id"] = account.owner_user_id
+        account.owner_user_id = consumed.user_id
+    else:
+        # Never move an active account from another member silently.
+        raise Conflict(
+            "This account is already connected to PostWave by another member of this workspace. "
+            "That member must disconnect it before you can connect it.",
+            code="ACCOUNT_OWNED_BY_ANOTHER_MEMBER",
+        )
+
     account.display_name = info.display_name[:255]
     account.handle = info.handle[:255] if info.handle else None
+    account.account_type = info.account_type[:32] if info.account_type else None
     account.scopes = ",".join(tokens.scopes)
     account.status = AccountStatus.CONNECTED
     account.last_error_code = None
@@ -152,13 +183,22 @@ def complete_connection(
         db,
         workspace_id=consumed.workspace_id,
         actor_user_id=consumed.user_id,
-        action="account.connected",
+        action=action,
         entity_type="social_account",
         entity_id=account.id,
-        metadata={"platform": platform},
+        metadata=metadata,
     )
     db.commit()
     return account
+
+
+def _can_reassign(db: Session, account: SocialAccount) -> bool:
+    """An account may change owner only when its current owner has disconnected it or left the workspace."""
+    if account.status == AccountStatus.DISCONNECTED:
+        return True
+    if account.owner_user_id is None:
+        return False
+    return membership_for(db, account.owner_user_id, account.workspace_id) is None
 
 
 def _state_error() -> AppError:
@@ -202,19 +242,25 @@ def active_token(db: Session, account_id: str) -> OAuthToken | None:
 
 
 def list_accounts(db: Session, *, user_id: str, workspace_id: str) -> list[SocialAccount]:
+    """Only the caller's own accounts. Other members' accounts are not listed, even for admins."""
     require_member(db, user_id, workspace_id)
     return list(
         db.scalars(
             select(SocialAccount)
-            .where(SocialAccount.workspace_id == workspace_id)
+            .where(SocialAccount.workspace_id == workspace_id, SocialAccount.owner_user_id == user_id)
             .order_by(SocialAccount.connected_at.desc())
         )
     )
 
 
-def get_account(db: Session, *, workspace_id: str, account_id: str) -> SocialAccount:
+def get_owned_account(db: Session, *, user_id: str, workspace_id: str, account_id: str) -> SocialAccount:
+    """The account only if the caller owns it. Anything else looks identical to a missing account."""
     account = db.scalar(
-        select(SocialAccount).where(SocialAccount.id == account_id, SocialAccount.workspace_id == workspace_id)
+        select(SocialAccount).where(
+            SocialAccount.id == account_id,
+            SocialAccount.workspace_id == workspace_id,
+            SocialAccount.owner_user_id == user_id,
+        )
     )
     if account is None:
         raise NotFound("Account not found.")
@@ -225,8 +271,9 @@ def disconnect_account(
     db: Session, *, user_id: str, workspace_id: str, account_id: str, now: datetime | None = None
 ) -> SocialAccount:
     now = now or utcnow()
-    require_member(db, user_id, workspace_id, Role.APPROVERS)
-    account = get_account(db, workspace_id=workspace_id, account_id=account_id)
+    require_member(db, user_id, workspace_id, Role.WRITERS)
+    # Owner only. A workspace admin cannot disconnect another member's account.
+    account = get_owned_account(db, user_id=user_id, workspace_id=workspace_id, account_id=account_id)
     if account.status == AccountStatus.DISCONNECTED:
         raise Conflict("This account is already disconnected.", code="ALREADY_DISCONNECTED")
 

@@ -50,6 +50,8 @@ class PublishingJob(Base, TimestampMixin):
     locked_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     last_error_code: Mapped[str | None] = mapped_column(String(64), nullable=True)
     last_error_message: Mapped[str | None] = mapped_column(Text, nullable=True)
+    # Instagram media container. Created once and reused on retry, so one job never creates two containers.
+    provider_container_id: Mapped[str | None] = mapped_column(String(255), nullable=True)
     provider_post_id: Mapped[str | None] = mapped_column(String(255), nullable=True)
     provider_post_url: Mapped[str | None] = mapped_column(Text, nullable=True)
     published_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)

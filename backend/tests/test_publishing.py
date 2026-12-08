@@ -43,7 +43,9 @@ SCHEDULE_AT = T0 + timedelta(hours=1)
 AFTER = SCHEDULE_AT + timedelta(seconds=5)
 
 
-def make_account(db, ws: Workspace, provider_account_id: str = "acct-1") -> SocialAccount:
+def make_account(
+    db, ws: Workspace, provider_account_id: str = "acct-1", owner_user_id: str | None = None
+) -> SocialAccount:
     account = SocialAccount(
         id=new_id(),
         workspace_id=ws.id,
@@ -54,6 +56,7 @@ def make_account(db, ws: Workspace, provider_account_id: str = "acct-1") -> Soci
         scopes="publish",
         status=AccountStatus.CONNECTED,
         connected_at=utcnow(),
+        owner_user_id=owner_user_id or ws.created_by_id,
     )
     db.add(account)
     db.flush()
@@ -517,7 +520,9 @@ def test_enqueue_is_idempotent_per_post_version_account(db, setup):
     post = make_post(db, user, ws, account)
     version = content.current_version(db, post)
     for _ in range(3):
-        publishing_jobs.ensure_jobs_for_version(db, post=post, version=version, available_at=utcnow(), max_attempts=5)
+        publishing_jobs.ensure_jobs_for_version(
+            db, actor_user_id=user.id, post=post, version=version, available_at=utcnow(), max_attempts=5
+        )
     db.commit()
     assert len(db.scalars(select(PublishingJob).where(PublishingJob.post_id == post.id)).all()) == 1
 
@@ -526,7 +531,9 @@ def test_database_rejects_duplicate_idempotency_key(db, setup):
     user, ws, account = setup
     post = make_post(db, user, ws, account)
     version = content.current_version(db, post)
-    publishing_jobs.ensure_jobs_for_version(db, post=post, version=version, available_at=utcnow(), max_attempts=5)
+    publishing_jobs.ensure_jobs_for_version(
+        db, actor_user_id=user.id, post=post, version=version, available_at=utcnow(), max_attempts=5
+    )
     db.commit()
     existing = _job(db, post)
     duplicate = PublishingJob(

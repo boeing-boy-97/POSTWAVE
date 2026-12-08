@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session
 from app.core.errors import Conflict, NotFound, Unprocessable
 from app.core.time import utcnow
 from app.domain.enums import AccountStatus, ApprovalDecision, PostStatus, Role
+from app.domain.platform_rules import media_type_for_url, validate_for_platform
 from app.domain.post_state import EDITABLE, apply_transition
 from app.models import ApprovalRequest, ContentPost, ContentVersion, SocialAccount
 from app.models.base import new_id
@@ -32,42 +33,71 @@ def _validate_body(body: str) -> str:
     return cleaned
 
 
-def _validate_targets(db: Session, workspace_id: str, account_ids: list[str]) -> list[str]:
+def _validate_targets(
+    db: Session,
+    *,
+    user_id: str,
+    workspace_id: str,
+    account_ids: list[str],
+    body: str,
+    media_type: str | None,
+) -> list[str]:
+    """Targets must be accounts the caller owns. Other members' accounts look like missing accounts."""
     unique = sorted(set(account_ids))
     if not unique:
         raise Unprocessable("Select at least one connected account.", code="NO_TARGETS")
     if len(unique) > MAX_TARGETS:
         raise Unprocessable(f"A post can target at most {MAX_TARGETS} accounts.", code="TOO_MANY_TARGETS")
     accounts = db.scalars(
-        select(SocialAccount).where(SocialAccount.workspace_id == workspace_id, SocialAccount.id.in_(unique))
+        select(SocialAccount).where(
+            SocialAccount.workspace_id == workspace_id,
+            SocialAccount.owner_user_id == user_id,
+            SocialAccount.id.in_(unique),
+        )
     ).all()
     if len(accounts) != len(unique):
-        raise Unprocessable("One or more selected accounts do not exist in this workspace.", code="ACCOUNT_NOT_FOUND")
+        raise Unprocessable(
+            "One or more selected accounts are not available to you. Choose accounts you connected.",
+            code="ACCOUNT_NOT_FOUND",
+        )
     for account in accounts:
         if account.status != AccountStatus.CONNECTED:
             raise Unprocessable(
                 f"Account {account.handle or account.display_name} is not connected.",
                 code="ACCOUNT_NOT_CONNECTED",
             )
+        validate_for_platform(account.platform, body, media_type)
     return unique
 
 
-def content_hash(body: str, account_ids: list[str]) -> str:
-    payload = json.dumps({"body": body, "targets": account_ids}, sort_keys=True, separators=(",", ":"))
+def content_hash(body: str, account_ids: list[str], media_url: str | None = None) -> str:
+    # Media is part of the hash only when present, so text-only versions keep their existing hashes.
+    fields: dict[str, object] = {"body": body, "targets": account_ids}
+    if media_url is not None:
+        fields["media"] = media_url
+    payload = json.dumps(fields, sort_keys=True, separators=(",", ":"))
     return hashlib.sha256(payload.encode("utf-8")).hexdigest()
 
 
 def _add_version(
-    db: Session, post: ContentPost, body: str, account_ids: list[str], user_id: str | None
+    db: Session,
+    post: ContentPost,
+    body: str,
+    account_ids: list[str],
+    user_id: str | None,
+    media: tuple[str, str] | None = None,
 ) -> ContentVersion:
     post.latest_version_number += 1
+    media_url, media_type = media if media else (None, None)
     version = ContentVersion(
         id=new_id(),
         post_id=post.id,
         version_number=post.latest_version_number,
         body=body,
         target_account_ids=json.dumps(account_ids),
-        content_hash=content_hash(body, account_ids),
+        content_hash=content_hash(body, account_ids, media_url),
+        media_url=media_url,
+        media_type=media_type,
         created_by_id=user_id,
         created_at=utcnow(),
     )
@@ -98,12 +128,34 @@ def list_versions(db: Session, *, user_id: str, workspace_id: str, post_id: str)
     )
 
 
+def _media_for(media_url: str | None) -> tuple[str, str] | None:
+    if media_url is None or not media_url.strip():
+        return None
+    cleaned = media_url.strip()
+    return cleaned, media_type_for_url(cleaned)
+
+
 def create_post(
-    db: Session, *, user_id: str, workspace_id: str, body: str, account_ids: list[str], timezone: str
+    db: Session,
+    *,
+    user_id: str,
+    workspace_id: str,
+    body: str,
+    account_ids: list[str],
+    timezone: str,
+    media_url: str | None = None,
 ) -> ContentPost:
     require_member(db, user_id, workspace_id, Role.WRITERS)
     body = _validate_body(body)
-    targets = _validate_targets(db, workspace_id, account_ids)
+    media = _media_for(media_url)
+    targets = _validate_targets(
+        db,
+        user_id=user_id,
+        workspace_id=workspace_id,
+        account_ids=account_ids,
+        body=body,
+        media_type=media[1] if media else None,
+    )
 
     post = ContentPost(
         id=new_id(),
@@ -115,7 +167,7 @@ def create_post(
     )
     db.add(post)
     db.flush()
-    _add_version(db, post, body, targets, user_id)
+    _add_version(db, post, body, targets, user_id, media)
     record(
         db,
         workspace_id=workspace_id,
@@ -138,6 +190,7 @@ def edit_post(
     body: str,
     account_ids: list[str],
     now: datetime | None = None,
+    media_url: str | None = None,
 ) -> ContentPost:
     """Create a new version. Any non-draft post returns to DRAFT and its approval is invalidated."""
     now = now or utcnow()
@@ -150,7 +203,15 @@ def edit_post(
             details={"status": post.status},
         )
     body = _validate_body(body)
-    targets = _validate_targets(db, workspace_id, account_ids)
+    media = _media_for(media_url)
+    targets = _validate_targets(
+        db,
+        user_id=user_id,
+        workspace_id=workspace_id,
+        account_ids=account_ids,
+        body=body,
+        media_type=media[1] if media else None,
+    )
 
     invalidated_approval = post.status != PostStatus.DRAFT
     if invalidated_approval:
@@ -167,7 +228,7 @@ def edit_post(
     else:
         cancelled = 0
 
-    version = _add_version(db, post, body, targets, user_id)
+    version = _add_version(db, post, body, targets, user_id, media)
     record(
         db,
         workspace_id=workspace_id,
