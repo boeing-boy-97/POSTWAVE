@@ -1,0 +1,6 @@
+# Test and lint tooling. Not installed in the production image.
+-r requirements.txt
+pytest==8.4.2
+ruff==0.17.6
+mypy==2.4.1
+pgserver

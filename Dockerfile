@@ -1,33 +1,37 @@
-# Production Dockerfile for PostWave AI
-FROM node:20-alpine AS builder
+# SocialPilot AI production image.
+#
+# One image runs two processes (choose the command per service):
+#   web:    sh -c "alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port $PORT"
+#   worker: python -m app.workers        (scheduler + publishing queue; must be always-on)
+#
+# The built frontend is served by the API when SERVE_FRONTEND_DIR points at it.
 
+FROM node:20-alpine AS frontend
+WORKDIR /build
+COPY frontend/package*.json ./
+RUN npm ci
+COPY frontend/ ./
+RUN npm run build
+
+FROM python:3.11-slim AS runtime
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PIP_NO_CACHE_DIR=1 \
+    PIP_DISABLE_PIP_VERSION_CHECK=1
 WORKDIR /app
 
-# 1. Install & Build Frontend
-COPY frontend/package*.json ./frontend/
-RUN cd frontend && npm install
+RUN useradd --create-home --uid 10001 appuser
 
-COPY frontend/ ./frontend/
-COPY backend/package*.json ./backend/
-RUN cd frontend && npm run build
-RUN cp -r frontend/dist backend/public
+COPY backend/requirements.txt ./requirements.txt
+RUN pip install -r requirements.txt
 
-# 2. Install & Build Backend
-COPY backend/ ./backend/
-RUN cd backend && npm install && npx prisma generate && npm run build
+COPY backend/app ./app
+COPY backend/migrations ./migrations
+COPY backend/alembic.ini ./alembic.ini
+COPY --from=frontend /build/dist ./frontend-dist
 
-# 3. Production Stage
-FROM node:20-alpine AS runner
+ENV SERVE_FRONTEND_DIR=/app/frontend-dist
+USER appuser
+EXPOSE 8000
 
-WORKDIR /app
-
-ENV NODE_ENV=production
-ENV PORT=4000
-
-COPY --from=builder /app/backend ./backend
-
-WORKDIR /app/backend
-
-EXPOSE 4000
-
-CMD ["sh", "-c", "npx prisma db push && npm start"]
+CMD ["sh", "-c", "alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8000} --proxy-headers"]

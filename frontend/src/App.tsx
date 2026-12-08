@@ -2,7 +2,6 @@ import React, { useState, useEffect } from 'react';
 import { Sidebar } from './components/layout/Sidebar';
 import { Header } from './components/layout/Header';
 import { ToastProvider, useToast } from './components/ui/Toast';
-import { ErrorBoundary } from './components/ui/ErrorBoundary';
 import { AuthProvider, useAuth } from './lib/AuthContext';
 import { AuthPage } from './pages/AuthPage';
 import { DashboardPage } from './pages/DashboardPage';
@@ -18,17 +17,17 @@ import { AnalyticsDashboard } from './components/analytics/AnalyticsDashboard';
 import { api } from './lib/api';
 
 function AppContent() {
-  const { user, loading, authReady } = useAuth();
+  const { user, loading } = useAuth();
   const [currentTab, setCurrentTab] = useState('dashboard');
   const [posts, setPosts] = useState<any[]>([]);
   const [analytics, setAnalytics] = useState<any>(null);
   const [composerInitialDate, setComposerInitialDate] = useState<string | undefined>(undefined);
 
   useEffect(() => {
-    if (authReady && user) {
+    if (user) {
       refreshData();
     }
-  }, [authReady, user, currentTab]);
+  }, [user, currentTab]);
 
   const refreshData = async () => {
     try {
@@ -162,12 +161,10 @@ function AppContent() {
 
 export default function App() {
   return (
-    <ErrorBoundary>
-      <ToastProvider>
-        <AuthProvider>
-          <AppContent />
-        </AuthProvider>
-      </ToastProvider>
-    </ErrorBoundary>
+    <ToastProvider>
+      <AuthProvider>
+        <AppContent />
+      </AuthProvider>
+    </ToastProvider>
   );
 }

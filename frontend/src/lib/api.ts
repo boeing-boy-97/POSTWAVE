@@ -1,21 +1,3 @@
-import {
-  auth,
-  savePostToFirestore,
-  deletePostFromFirestore,
-  listPostsFromFirestore,
-  saveTemplateToFirestore,
-  deleteTemplateFromFirestore,
-  listTemplatesFromFirestore,
-  saveBrandDocToFirestore,
-  deleteBrandDocFromFirestore,
-  listBrandDocsFromFirestore,
-  updateBrandVoiceInFirestore,
-  getBrandVoiceFromFirestore,
-  saveCampaignToFirestore,
-  deleteCampaignFromFirestore,
-  listCampaignsFromFirestore,
-} from './firebase';
-
 const API_BASE = '/api';
 
 function getAuthHeader(): Record<string, string> {
@@ -25,16 +7,6 @@ function getAuthHeader(): Record<string, string> {
 
 export const api = {
   // Authentication
-  async firebaseAuth(idToken: string) {
-    const res = await fetch(`${API_BASE}/auth/firebase`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ idToken }),
-    });
-    const json = await res.json();
-    if (!res.ok) throw new Error(json.error || 'Failed to authenticate with Google');
-    return json;
-  },
   async signup(payload: { name: string; email: string; password: string }) {
     const res = await fetch(`${API_BASE}/auth/signup`, {
       method: 'POST',
@@ -112,9 +84,6 @@ export const api = {
     });
     const json = await res.json();
     if (!res.ok) throw new Error(json.error || 'Failed to fetch posts');
-    if (Array.isArray(json.data) && json.data.length === 0 && auth.currentUser && !status && !platform && !search) {
-      return await listPostsFromFirestore();
-    }
     return json.data;
   },
 
@@ -138,9 +107,6 @@ export const api = {
     });
     const json = await res.json();
     if (!res.ok) throw new Error(json.error || 'Failed to create post');
-    if (auth.currentUser && json.data) {
-      await savePostToFirestore(json.data);
-    }
     return json.data;
   },
 
@@ -151,9 +117,6 @@ export const api = {
     });
     const json = await res.json();
     if (!res.ok) throw new Error(json.error || 'Failed to publish post immediately');
-    if (auth.currentUser && json.data) {
-      await savePostToFirestore(json.data);
-    }
     return json.data;
   },
 
@@ -164,9 +127,6 @@ export const api = {
     });
     const json = await res.json();
     if (!res.ok) throw new Error(json.error || 'Failed to cancel post');
-    if (auth.currentUser && json.data) {
-      await savePostToFirestore(json.data);
-    }
     return json.data;
   },
 
@@ -177,9 +137,6 @@ export const api = {
     });
     const json = await res.json();
     if (!res.ok) throw new Error(json.error || 'Failed to retry post');
-    if (auth.currentUser && json.data) {
-      await savePostToFirestore(json.data);
-    }
     return json.data;
   },
 
@@ -188,15 +145,8 @@ export const api = {
       method: 'DELETE',
       headers: { ...getAuthHeader() },
     });
-    if (res.status === 404 && auth.currentUser) {
-      await deletePostFromFirestore(id);
-      return { id };
-    }
     const json = await res.json();
     if (!res.ok) throw new Error(json.error || 'Failed to delete post');
-    if (auth.currentUser) {
-      await deletePostFromFirestore(id);
-    }
     return json.data;
   },
 
@@ -207,14 +157,6 @@ export const api = {
     });
     const json = await res.json();
     if (!res.ok) throw new Error(json.error || 'Failed to fetch brand documents');
-    if (auth.currentUser) {
-      const [fsDocs, fsVoice] = await Promise.all([
-        Array.isArray(json.data) && json.data.length === 0 ? listBrandDocsFromFirestore() : Promise.resolve(null),
-        getBrandVoiceFromFirestore(),
-      ]);
-      if (fsDocs && fsDocs.length > 0) json.data = fsDocs;
-      if (fsVoice) json.brandVoice = fsVoice;
-    }
     return json;
   },
 
@@ -229,9 +171,6 @@ export const api = {
     });
     const json = await res.json();
     if (!res.ok) throw new Error(json.error || 'Failed to ingest brand document');
-    if (auth.currentUser && json.data) {
-      await saveBrandDocToFirestore(json.data);
-    }
     return json.data;
   },
 
@@ -246,9 +185,6 @@ export const api = {
     });
     const json = await res.json();
     if (!res.ok) throw new Error(json.error || 'Failed to update brand voice');
-    if (auth.currentUser) {
-      await updateBrandVoiceInFirestore(brandVoice);
-    }
     return json;
   },
 
@@ -257,15 +193,8 @@ export const api = {
       method: 'DELETE',
       headers: { ...getAuthHeader() },
     });
-    if (res.status === 404 && auth.currentUser) {
-      await deleteBrandDocFromFirestore(id);
-      return { success: true, id };
-    }
     const json = await res.json();
     if (!res.ok) throw new Error(json.error || 'Failed to delete document');
-    if (auth.currentUser) {
-      await deleteBrandDocFromFirestore(id);
-    }
     return json;
   },
 
@@ -276,9 +205,6 @@ export const api = {
     });
     const json = await res.json();
     if (!res.ok) throw new Error(json.error || 'Failed to fetch campaigns');
-    if (Array.isArray(json.data) && json.data.length === 0 && auth.currentUser) {
-      return await listCampaignsFromFirestore();
-    }
     return json.data;
   },
 
@@ -293,9 +219,6 @@ export const api = {
     });
     const json = await res.json();
     if (!res.ok) throw new Error(json.error || 'Failed to generate campaign');
-    if (auth.currentUser && json.data) {
-      await saveCampaignToFirestore(json.data);
-    }
     return json.data;
   },
 
@@ -306,9 +229,6 @@ export const api = {
     });
     const json = await res.json();
     if (!res.ok) throw new Error(json.error || 'Failed to schedule campaign');
-    if (auth.currentUser) {
-      await saveCampaignToFirestore({ id, status: 'COMPLETED' });
-    }
     return json;
   },
 
@@ -317,15 +237,8 @@ export const api = {
       method: 'DELETE',
       headers: { ...getAuthHeader() },
     });
-    if (res.status === 404 && auth.currentUser) {
-      await deleteCampaignFromFirestore(id);
-      return { success: true, id };
-    }
     const json = await res.json();
     if (!res.ok) throw new Error(json.error || 'Failed to delete campaign');
-    if (auth.currentUser) {
-      await deleteCampaignFromFirestore(id);
-    }
     return json;
   },
 
@@ -336,9 +249,6 @@ export const api = {
     });
     const json = await res.json();
     if (!res.ok) throw new Error(json.error || 'Failed to fetch templates');
-    if (Array.isArray(json.data) && json.data.length === 0 && auth.currentUser) {
-      return await listTemplatesFromFirestore();
-    }
     return json.data;
   },
 
@@ -353,9 +263,6 @@ export const api = {
     });
     const json = await res.json();
     if (!res.ok) throw new Error(json.error || 'Failed to create template');
-    if (auth.currentUser && json.data) {
-      await saveTemplateToFirestore(json.data);
-    }
     return json.data;
   },
 
@@ -364,15 +271,8 @@ export const api = {
       method: 'DELETE',
       headers: { ...getAuthHeader() },
     });
-    if (res.status === 404 && auth.currentUser) {
-      await deleteTemplateFromFirestore(id);
-      return { id };
-    }
     const json = await res.json();
     if (!res.ok) throw new Error(json.error || 'Failed to delete template');
-    if (auth.currentUser) {
-      await deleteTemplateFromFirestore(id);
-    }
     return json.data;
   },
 
