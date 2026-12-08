@@ -1,73 +1,107 @@
 # Multi-tenant social account connections
 
-Status: backend isolation and the OAuth lifecycle are implemented and tested. Only the Facebook Pages connector exists. Every other platform is registered as "not configured" until its developer app, review, and credentials exist.
+Status: per-user ownership is implemented, enforced in the database (row-level security) and in the backend, and tested with two users. The migration has not been run against production. Platforms: Facebook Pages (connector existed before this change) and Instagram (new, Instagram API with Instagram Login). Every other platform is registered as "not configured" until its developer app, review, and credentials exist.
+
+See also: `docs/USER_OWNERSHIP_MIGRATION.md` (schema before and after, migration, rollback), `docs/INSTAGRAM_INTEGRATION.md` (Meta setup and the Instagram flow), `docs/POSTWAVE_IMPLEMENTATION_REPORT.md` (what was built and what was verified).
 
 ## 1. Ownership model
 
-- A **workspace** owns social accounts. Signing up creates a new workspace, so each independent customer gets their own accounts, posts, and audit log.
-- Members of a workspace share its accounts according to role. Only owner and admin can connect, disconnect, or publish. Editors can draft. Viewers can read only.
-- `social_accounts.connected_by_id` records which PostWave user authorized the connection.
+Each connected social account belongs to:
 
-**Gap:** the brief asks for each social account to belong to a specific PostWave user. The current model is workspace-owned. For independent customers this gives the same isolation. Inside a shared team workspace, an approver can disconnect a colleague's account. Changing this to user-owned accounts is a schema and behavior change, so it needs an owner decision before implementation (section 6).
+- one **workspace** (`social_accounts.workspace_id`),
+- one **PostWave user**, the person who authorized the connection (`social_accounts.owner_user_id`),
+- one **platform** (`platform`), and
+- one **external identity** (`provider_account_id`). The unique key is `(workspace_id, platform, provider_account_id)`, so one external account has exactly one owner per workspace.
+
+Rules, as implemented:
+
+- Only the owner can view, refresh, publish through, schedule, retry, change settings for, disconnect, or select the account. Requests from anyone else get the same answer as a missing account (404 or "not available to you"), so the response does not reveal that the account exists.
+- **Workspace admins do not override ownership.** An admin can approve a post, but cannot schedule or publish through another member's account. Any future delegation needs its own permission model and is not implemented.
+- The acting user always comes from the server session (`current_user`). The backend never trusts a user, workspace, or owner id sent by the frontend.
+- Connecting requires the editor, admin, or owner role (`Role.WRITERS`). Scheduling, approval, and publishing require owner or admin (`Role.APPROVERS`) and, for scheduling and publishing through an account, that the caller is the account owner.
+- Disconnect requires the owner and a writer role.
+
+### Reconnect and ownership transfer
+
+A connection callback only creates or changes ownership in these cases:
+
+| Situation | Result |
+|---|---|
+| New external account | Created, owned by the user who completed the OAuth flow. |
+| Owner reconnects their own account | Same record, new token. |
+| Account with unknown owner from the migration (`ownership_resolution_required`) | The user who proves control of that external account through OAuth claims it. Audited as `account.ownership_claimed`. |
+| Previous owner disconnected the account, or is no longer a workspace member | The new owner can take it through a new OAuth connection. Audited as `account.ownership_reassigned`, with the previous owner recorded. |
+| Active account owned by another member | **Refused**: `ACCOUNT_OWNED_BY_ANOTHER_MEMBER` (409). Ownership is never transferred silently. |
+
+Reassignment after a disconnect is the one path where an account changes hands. It needs a fresh OAuth authorization by the new owner and leaves an audit entry. Review this rule before release if you prefer that only the original owner can reconnect.
 
 ## 2. Connection lifecycle
 
-1. The customer clicks Connect. `POST /api/workspaces/{ws}/accounts/{platform}/connect`.
-   - Requires the owner or admin role in that workspace.
-   - Fails with `PLATFORM_NOT_AVAILABLE` when no connector is registered. Nothing is simulated.
-2. The backend stores a hashed state and an encrypted PKCE verifier, with a TTL, and returns the official authorization URL.
+1. The user clicks Connect. `POST /api/workspaces/{ws}/accounts/{platform}/connect`.
+   - Requires the editor, admin, or owner role.
+   - Fails with `PLATFORM_NOT_AVAILABLE` when the platform is not configured. Nothing is simulated.
+2. The backend stores a hashed, single-use state. The state is bound to the platform, the user, and the workspace, and it expires after `OAUTH_STATE_TTL_SECONDS` (default 600 seconds). It returns the official authorization URL.
 3. The platform redirects to `GET /api/oauth/{platform}/callback`.
    - The state is consumed atomically. A replay, an expired state, or a state for another platform is rejected before any provider call.
-   - The code is exchanged with the stored verifier. The account identity is then read from the provider.
-   - The account is created or updated by `(workspace, platform, provider_account_id)`. Reconnecting the same platform account keeps the same record and replaces its token.
-   - The customer only sees "connected" after this succeeds. The redirect carries a status, never a token.
-4. Publishing uses the account's active token. Tokens are encrypted with the versioned vault.
-5. If a token has expired and cannot be refreshed, the worker marks the account `ACTION_REQUIRED` with `TOKEN_EXPIRED`, fails the job without calling the platform, and sends a reconnect notification. The frontend shows "Reconnect needed".
-6. Disconnect revokes the token at the platform (best effort; the local revoke always happens), marks the account `DISCONNECTED`, and cancels queued jobs for it.
+   - The code is exchanged by the server. The account identity is read from the provider.
+   - The account is created or updated under the ownership rules above.
+   - The browser is redirected to `/accounts` with a status and a short reason code. The redirect never carries a token. The page shows "connected" only when the callback has completed.
+4. Publishing uses the account's active token. Tokens are encrypted with the versioned vault and are bound to their row id.
+5. A token that has expired and cannot be refreshed marks the account `ACTION_REQUIRED` (`TOKEN_EXPIRED`). The worker fails the job without calling the platform.
+6. Disconnect revokes the token at the platform where the platform supports it, marks the account `DISCONNECTED`, and cancels queued jobs for it.
 
-## 3. Isolation controls
+## 3. Publishing revalidation
 
-| Control | Where | Tested in |
+The publishing worker runs as the system. It does not trust the state at scheduling time. Before any provider call, `process_job`:
+
+1. Confirms the post is still `PUBLISHING` and the job's version is still the approved version.
+2. Confirms the account is `CONNECTED`.
+3. Confirms the owner still exists as a member of the workspace with an approver role. Otherwise the job fails permanently with `ACCOUNT_OWNER_UNAVAILABLE`. An account with no owner fails with `ACCOUNT_OWNER_UNRESOLVED`. No token is read and no provider is called.
+4. Confirms the token is usable and not expired.
+
+## 4. Row-level security
+
+Sessions run as the non-bypass role `postwave_app`. Policies key off `app.user_id` (set for each request from the session) and `app.system` (set only for sign-in, the OAuth callback, and the worker).
+
+| Table | Policy | Who can read or write |
 |---|---|---|
-| Accounts listed only for a member of the workspace | `services/accounts.py` `list_accounts` | `test_account_tenancy.py` |
-| Another customer's workspace returns 403/404 and no account data | `require_member` | `test_customer_cannot_list_another_customers_workspace` |
-| Posts can target only accounts in the same workspace, connected status required | `services/content.py` `_validate_targets` | `test_customer_cannot_publish_through_another_customers_account`, `..._schedule_a_post_targeting_...` |
-| Error does not reveal another workspace's account | same | same test checks the message |
-| Disconnect requires the account to be in the caller's workspace | `services/accounts.py` `get_account` | `test_customer_cannot_disconnect_another_customers_account` |
-| Tokens never appear in any customer-facing response (accounts, posts, audit, OAuth redirect) | response models (`AccountOut` has no token fields) | `test_tokens_never_appear_in_any_customer_facing_response` |
-| OAuth state single-use, hashed, platform-bound, expiring | `services/accounts.py`, `security/pkce.py` | `test_oauth.py`, `test_api.py` |
-| Expired tokens do not reach the platform | `publishing/worker.py` | `test_expired_token_that_cannot_refresh_blocks_publishing_and_asks_for_reconnect` |
+| `social_accounts` | `social_accounts_owner` | The owner, while still a workspace member. System paths. |
+| `oauth_states` | `oauth_states_owner` | The user who started the authorization. System paths. |
+| `publishing_jobs` | `publishing_jobs_owner` | The owner of the target account. System paths. |
+| `oauth_tokens` | inherits through `social_accounts` | Same as the account. Token ciphertext is never returned by any API. |
+| `content_versions`, `approval_requests`, `publishing_attempts` | inherit through `content_posts` or `publishing_jobs` | Same as their parent. |
+| `content_posts` | `content_posts_tenant` (workspace member) | **Any workspace member can read drafts.** See the known limits below. |
+| `brand_documents`, `templates`, `campaigns`, `ai_generations` | per user | Creator only. |
 
-Note: the workspace model also has row-level security in Supabase policies (`test_rls.py`). Those tests run against a local Postgres. The live database has not been checked from this environment.
+The RLS tests (`backend/tests/test_rls_accounts.py`) connect as the application role with two users. They check that user B cannot read, insert, or reassign user A's accounts, tokens, states, or jobs, and that an admin of the same workspace cannot either.
 
-## 4. Platform status
+### Known limits (review before release)
+
+- **`content_posts` stays visible to all workspace members.** Approvers must read drafts to approve them. Post text and media are therefore shared inside a workspace. Account-level actions (targeting, scheduling, publishing) are still enforced by the owner rules. If post text must be private to its author, that needs a separate design.
+- **Editors can now connect accounts they own.** Previously only owner and admin could connect. This is a permission change that was made by decision. It is flagged for review. An editor's own accounts still cannot be approved, scheduled, or published by the editor, because approval and publishing need an approver role.
+- The RLS tests run against a local Postgres. The production database has not been checked from this environment.
+
+## 5. Platform status
 
 | Platform | Status | Needed before it can connect |
 |---|---|---|
-| Facebook Pages | Connector implemented (OAuth, token exchange, account lookup, publish, status). One account per authorization. | Meta app ID and secret set on Render. Pages permissions reviewed by Meta for live users. |
-| Instagram Business/Creator | **Not implemented.** Planned through Meta login with Page association (`instagram_business_account` on the Page). | Same Meta app. Instagram account linked to a Facebook Page. Meta review for publish permissions. |
+| Facebook Pages | Connector implemented (OAuth, token exchange, account lookup, text publish, status). One Page per authorization. | Meta app ID and secret set on Render. Pages permissions reviewed by Meta for live users. |
+| Instagram (Business or Creator) | Connector implemented with the Instagram API with Instagram Login. Image and video publishing. Mock-tested. **Live OAuth and publishing not verified.** | See `docs/INSTAGRAM_INTEGRATION.md`. |
 | YouTube | Not implemented | Google OAuth app, YouTube Data API scopes, audit for public uploads. |
 | LinkedIn | Not implemented | LinkedIn developer app and product approval for posting. |
-| TikTok | Not implemented | TikTok developer app. The Content Posting API audit is required before public posts. Unaudited clients post to private accounts only. |
-| X | Not implemented | X developer account. Pay-per-use billing. Link posts cost more per request. |
+| TikTok | Not implemented | TikTok developer app. Unaudited clients post to private accounts only. |
+| X | Not implemented | X developer account. Pay-per-use billing. |
 | Pinterest | Not implemented | Pinterest developer app and API access approval. |
-| Bluesky | Not implemented | Not verified in this pass. |
-| Mastodon | Not implemented | Each instance requires its own app registration. Not verified in this pass. |
+| Bluesky, Mastodon | Not implemented | Not verified in this pass. |
 
-The platform enum and the connector registry do not yet include Pinterest. Adding it needs a backend enum change.
+## 6. Multiple accounts
 
-## 5. Multiple accounts
+- A user can connect any number of accounts across platforms, and each is selectable in the composer. Each external identity is stored independently.
+- **Facebook keeps one account per authorization.** The connector requires exactly one Page per authorization. Multiple Pages are not supported, and the UI does not claim they are.
+- Instagram accounts are one per authorization as well. The Instagram account must be Business or Creator, and personal accounts are refused.
 
-- A customer can connect any number of accounts across platforms, and each account is selectable when composing a post.
-- **Not yet:** connecting several Facebook Pages in one authorization. The current connector returns one account per callback. The fix is a connector method that returns all Pages the customer manages, and one callback that stores each. This needs the Meta app to test.
+## 7. Decisions still open
 
-## 6. Decisions needed from the owner
-
-1. Should social accounts belong to a specific user (with workspace sharing as an exception), or stay workspace-owned? Workspace-owned matches the current design and isolates customers. User-owned matches the brief's wording but changes the model and the permission checks.
-2. Which platform should be the first new connector after Facebook? Instagram needs the same Meta app, so it is the cheapest next step.
-
-## 7. Not verified
-
-- Live OAuth against any platform. No real account was connected, and no developer credentials were available.
-- Browser behavior of the Accounts page with real data.
-- Production Supabase RLS policies.
+1. Confirm the reassignment rule in section 1 (reassignment after disconnect or departure).
+2. Confirm that editors may connect their own accounts (permission change).
+3. Decide whether post drafts should be private to their author within a workspace (section 4).
