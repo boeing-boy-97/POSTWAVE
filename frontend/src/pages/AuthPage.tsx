@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Lock,
   Mail,
@@ -17,10 +17,21 @@ import {
   X
 } from 'lucide-react';
 import { useAuth } from '../lib/AuthContext';
+import { api } from '../lib/api';
 import { useToast } from '../components/ui/Toast';
 import { Button } from '../components/ui/Button';
 import { Input } from '../components/ui/Input';
 import { Modal } from '../components/ui/Modal';
+
+const AUTH_ERROR_MESSAGES: Record<string, string> = {
+  GOOGLE_NOT_CONFIGURED: 'Google sign-in is not set up on this server yet.',
+  GOOGLE_DENIED: 'Google sign-in was cancelled.',
+  GOOGLE_EMAIL_UNVERIFIED: 'Your Google email address is not verified. Verify it with Google and try again.',
+  GOOGLE_EXCHANGE_FAILED: 'Google did not complete the sign-in. Please try again.',
+  GOOGLE_UNAVAILABLE: 'Could not reach Google. Please try again.',
+  OAUTH_STATE_INVALID: 'This sign-in attempt expired. Please start again.',
+  MISSING_PARAMETERS: 'Google sign-in was incomplete. Please try again.',
+};
 
 export const AuthPage: React.FC = () => {
   const { signin, signup } = useAuth();
@@ -51,6 +62,19 @@ export const AuthPage: React.FC = () => {
     setIsShaking(true);
     setTimeout(() => setIsShaking(false), 400);
   };
+
+  const [googleEnabled, setGoogleEnabled] = useState(false);
+
+  useEffect(() => {
+    api.getAuthProviders().then((p) => setGoogleEnabled(Boolean(p.google))).catch(() => setGoogleEnabled(false));
+    // The backend sends failed Google sign-ins back here with a short code, never a provider message.
+    const code = new URLSearchParams(window.location.search).get('auth_error');
+    if (code) {
+      triggerError(AUTH_ERROR_MESSAGES[code] ?? 'Sign-in failed. Please try again.');
+      window.history.replaceState(null, '', '/');
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -126,8 +150,8 @@ export const AuthPage: React.FC = () => {
 
   const handleExecuteReset = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newPassword || newPassword.length < 6) {
-      addToast('New password must be at least 6 characters', 'error');
+    if (!newPassword || newPassword.length < 8) {
+      addToast('New password must be at least 8 characters', 'error');
       return;
     }
     setResetLoading(true);
@@ -364,6 +388,22 @@ export const AuthPage: React.FC = () => {
                   {mode === 'signin' ? 'Sign in to Workspace' : 'Create Account'}
                 </Button>
               </form>
+
+              {googleEnabled && (
+                <div className="pt-3 space-y-3">
+                  <div className="flex items-center gap-3 text-[11px] text-slate-400">
+                    <span className="flex-1 h-px bg-slate-200" />
+                    or
+                    <span className="flex-1 h-px bg-slate-200" />
+                  </div>
+                  <a
+                    href="/api/auth/google/start"
+                    className="w-full inline-flex items-center justify-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+                  >
+                    Continue with Google
+                  </a>
+                </div>
+              )}
             </div>
 
             <div className="pt-6 text-center text-[11px] text-slate-400">

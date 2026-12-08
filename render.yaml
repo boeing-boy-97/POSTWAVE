@@ -28,6 +28,10 @@ services:
         sync: false # optional: Facebook Pages connector is registered only when both Meta values are set
       - key: META_APP_SECRET
         sync: false # server-side only; never shown to the frontend
+      - key: GOOGLE_CLIENT_ID
+        sync: false # optional: "Continue with Google" appears only when both Google values are set
+      - key: GOOGLE_CLIENT_SECRET
+        sync: false # server-side only
 
   - type: worker
     name: postwave-ai-worker
