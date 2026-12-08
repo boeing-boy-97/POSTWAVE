@@ -6,11 +6,22 @@
  * Responses are mapped to the shapes the UI components already use.
  */
 
+import { clearStoredToken, getStoredToken } from './session';
+
 const API_BASE = '/api';
-const TOKEN_KEY = 'postwave_auth_token';
+
+/** An error from the API with its HTTP status. The status is used for control flow only, never shown. */
+export class ApiError extends Error {
+  status: number;
+  constructor(message: string, status: number) {
+    super(message);
+    this.name = 'ApiError';
+    this.status = status;
+  }
+}
 
 function authHeaders(): Record<string, string> {
-  const token = localStorage.getItem(TOKEN_KEY);
+  const token = getStoredToken();
   return token ? { Authorization: `Bearer ${token}` } : {};
 }
 
@@ -48,14 +59,23 @@ export function describeAccountIssue(code: string | null | undefined): string | 
   return messages[code] ?? 'This account needs attention. Reconnect it if publishing fails.';
 }
 
-async function request(path: string, init: RequestInit = {}, fallback = 'Request failed'): Promise<any> {
+async function request(
+  path: string,
+  init: RequestInit = {},
+  fallback = 'Request failed',
+  timeoutMs?: number,
+): Promise<any> {
   const headers: Record<string, string> = { ...authHeaders(), ...((init.headers as Record<string, string>) || {}) };
   if (init.body && !(init.body instanceof FormData)) headers['Content-Type'] = 'application/json';
+  const controller = new AbortController();
+  const timer = timeoutMs ? setTimeout(() => controller.abort(), timeoutMs) : undefined;
   let res: Response;
   try {
-    res = await fetch(`${API_BASE}${path}`, { ...init, headers });
+    res = await fetch(`${API_BASE}${path}`, { ...init, headers, signal: controller.signal });
   } catch {
     throw new Error('Could not reach the server. Check your connection and try again.');
+  } finally {
+    if (timer) clearTimeout(timer);
   }
   const text = await res.text();
   const contentType = res.headers.get('content-type') || '';
@@ -70,11 +90,11 @@ async function request(path: string, init: RequestInit = {}, fallback = 'Request
   }
   if (!res.ok) {
     // An expired or revoked session must sign the user out, not leave stale screens behind.
-    if (res.status === 401 && localStorage.getItem(TOKEN_KEY)) {
-      localStorage.removeItem(TOKEN_KEY);
+    if (res.status === 401 && getStoredToken()) {
+      clearStoredToken();
       window.dispatchEvent(new Event('postwave:session-expired'));
     }
-    throw new Error(describeFailure(res.status, json, fallback, isJson));
+    throw new ApiError(describeFailure(res.status, json, fallback, isJson), res.status);
   }
   return json;
 }
@@ -85,7 +105,7 @@ const json = (body: unknown): RequestInit => ({ method: 'POST', body: JSON.strin
 let workspaceCache: { token: string; id: string } | null = null;
 
 async function workspaceId(): Promise<string> {
-  const token = localStorage.getItem(TOKEN_KEY) || '';
+  const token = getStoredToken() || '';
   if (workspaceCache && workspaceCache.token === token) return workspaceCache.id;
   const list = await request('/workspaces', {}, 'Failed to load workspaces');
   if (!Array.isArray(list) || list.length === 0) throw new Error('No workspace is available for this account.');
@@ -168,7 +188,8 @@ export const api = {
   },
 
   async getMe() {
-    const res = await request('/auth/me', {}, 'Failed to fetch user session');
+    // Bounded, so a sleeping or unreachable server cannot leave the page on its loading screen forever.
+    const res = await request('/auth/me', {}, 'Failed to fetch user session', 15_000);
     return res.user;
   },
 

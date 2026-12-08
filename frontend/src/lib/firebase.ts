@@ -1,5 +1,5 @@
 import { initializeApp, getApp, getApps } from 'firebase/app';
-import { getAuth } from 'firebase/auth';
+import { browserLocalPersistence, browserSessionPersistence, getAuth, setPersistence } from 'firebase/auth';
 
 /**
  * Firebase web config. These identifiers are public by design (Firebase web apiKey is not a secret).
@@ -17,6 +17,11 @@ const config = {
 
 export const firebaseApp = getApps().length ? getApp() : initializeApp(config);
 export const firebaseAuth = getAuth(firebaseApp);
+
+/** "Keep me signed in" on: the Firebase session survives a browser restart. Off: it ends with the browser session. */
+export async function applyRememberPreference(remember: boolean): Promise<void> {
+  await setPersistence(firebaseAuth, remember ? browserLocalPersistence : browserSessionPersistence);
+}
 
 /** Turns a Firebase or network error into a message that is safe to show. Never shows provider internals. */
 export function describeAuthError(err: unknown): string {

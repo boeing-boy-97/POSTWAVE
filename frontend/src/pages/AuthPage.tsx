@@ -52,9 +52,6 @@ export const AuthPage: React.FC = () => {
   // Password Recovery State
   const [showForgotPassword, setShowForgotPassword] = useState(false);
   const [forgotEmail, setForgotEmail] = useState('');
-  const [resetToken, setResetToken] = useState('');
-  const [newPassword, setNewPassword] = useState('');
-  const [resetStep, setResetStep] = useState<1 | 2>(1);
   const [resetLoading, setResetLoading] = useState(false);
 
   const triggerError = (msg: string) => {
@@ -111,7 +108,7 @@ export const AuthPage: React.FC = () => {
         setPassword('');
         setConfirmPassword('');
       } else {
-        await signin(email, password);
+        await signin(email, password, rememberMe);
         addToast('Signed in successfully.', 'success');
       }
     } catch (err: any) {
@@ -141,40 +138,12 @@ export const AuthPage: React.FC = () => {
     setError(null);
     setLoading(true);
     try {
-      await googleSignin();
+      await googleSignin(rememberMe);
       addToast('Signed in successfully.', 'success');
     } catch (err: any) {
       triggerError(err.message || 'Google sign-in failed. Please try again.');
     } finally {
       setLoading(false);
-    }
-  };
-
-  const handleExecuteReset = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!newPassword || newPassword.length < 8) {
-      addToast('New password must be at least 8 characters', 'error');
-      return;
-    }
-    setResetLoading(true);
-    try {
-      const res = await fetch('/api/auth/reset-password', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ token: resetToken, newPassword }),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Failed to update password');
-      addToast('Password updated successfully. You may now sign in.', 'success');
-      setShowForgotPassword(false);
-      setResetStep(1);
-      setForgotEmail('');
-      setResetToken('');
-      setNewPassword('');
-    } catch (err: any) {
-      addToast(err.message || 'Reset failed', 'error');
-    } finally {
-      setResetLoading(false);
     }
   };
 
@@ -418,51 +387,30 @@ export const AuthPage: React.FC = () => {
       {/* Forgot Password Modal */}
       <Modal
         isOpen={showForgotPassword}
-        onClose={() => { setShowForgotPassword(false); setResetStep(1); }}
-        title={resetStep === 1 ? 'Reset Password' : 'Set New Password'}
+        onClose={() => setShowForgotPassword(false)}
+        title="Reset Password"
       >
-        {resetStep === 1 ? (
-          <form onSubmit={handleRequestReset} className="space-y-4">
-            <p className="text-xs text-slate-500">
-              Enter your registered account email. A secure password reset link will be generated.
-            </p>
-            <Input
-              label="Email Address"
-              type="email"
-              required
-              value={forgotEmail}
-              onChange={(e) => setForgotEmail(e.target.value)}
-              placeholder="name@company.com"
-            />
-            <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
-              <Button variant="secondary" size="md" type="button" onClick={() => setShowForgotPassword(false)}>
-                Cancel
-              </Button>
-              <Button variant="primary" size="md" type="submit" loading={resetLoading}>
-                Generate Reset Link
-              </Button>
-            </div>
+        <form onSubmit={handleRequestReset} className="space-y-4">
+          <p className="text-xs text-slate-500">
+            Enter your account email. If an account exists, we will email a link to reset its password.
+          </p>
+          <Input
+            label="Email Address"
+            type="email"
+            required
+            value={forgotEmail}
+            onChange={(e) => setForgotEmail(e.target.value)}
+            placeholder="name@company.com"
+          />
+          <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
+            <Button variant="secondary" size="md" type="button" onClick={() => setShowForgotPassword(false)}>
+              Cancel
+            </Button>
+            <Button variant="primary" size="md" type="submit" loading={resetLoading}>
+              Send Reset Link
+            </Button>
+          </div>
           </form>
-        ) : (
-          <form onSubmit={handleExecuteReset} className="space-y-4">
-            <p className="text-xs text-slate-500">
-              Enter your new account password below.
-            </p>
-            <Input
-              label="New Password"
-              type="password"
-              required
-              value={newPassword}
-              onChange={(e) => setNewPassword(e.target.value)}
-              placeholder="At least 6 characters"
-            />
-            <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
-              <Button variant="primary" size="md" type="submit" loading={resetLoading}>
-                Update Password
-              </Button>
-            </div>
-          </form>
-        )}
       </Modal>
     </div>
   );

@@ -10,8 +10,9 @@ import {
   updateProfile,
   type User as FirebaseUser,
 } from 'firebase/auth';
-import { api } from './api';
-import { firebaseAuth, describeAuthError } from './firebase';
+import { api, ApiError } from './api';
+import { applyRememberPreference, firebaseAuth, describeAuthError } from './firebase';
+import { clearStoredToken, getStoredToken, storeToken } from './session';
 
 export interface User {
   id: string;
@@ -25,9 +26,9 @@ interface AuthContextType {
   user: User | null;
   token: string | null;
   loading: boolean;
-  signin: (email: string, password: string) => Promise<void>;
+  signin: (email: string, password: string, remember?: boolean) => Promise<void>;
   signup: (name: string, email: string, password: string) => Promise<void>;
-  googleSignin: () => Promise<void>;
+  googleSignin: (remember?: boolean) => Promise<void>;
   resetPassword: (email: string) => Promise<void>;
   logout: () => void;
 }
@@ -43,30 +44,30 @@ const AuthContext = createContext<AuthContextType>({
   logout: () => {},
 });
 
-const TOKEN_KEY = 'postwave_auth_token';
-
 /**
  * Firebase Authentication is the only web sign-in. The browser keeps the Firebase session; the app keeps
  * its own session token (postwave_auth_token) that the API checks on every request.
  */
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [user, setUser] = useState<User | null>(null);
-  const [token, setToken] = useState<string | null>(localStorage.getItem(TOKEN_KEY));
+  const [token, setToken] = useState<string | null>(getStoredToken());
   const [loading, setLoading] = useState<boolean>(true);
 
   useEffect(() => {
     const initAuth = async () => {
-      const storedToken = localStorage.getItem(TOKEN_KEY);
+      const storedToken = getStoredToken();
       if (storedToken) {
         try {
           const userData = await api.getMe();
           setUser(userData);
           setToken(storedToken);
-        } catch {
-          console.warn('Session expired or invalid, logging out.');
-          localStorage.removeItem(TOKEN_KEY);
-          setUser(null);
-          setToken(null);
+        } catch (err) {
+          // Only a rejected session ends it. A network or server failure keeps the stored session for next time.
+          if (err instanceof ApiError && err.status === 401) {
+            clearStoredToken();
+            setUser(null);
+            setToken(null);
+          }
         }
       }
       setLoading(false);
@@ -83,23 +84,24 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, []);
 
   // Exchanges a Firebase identity for the app session. Only called with a verified email.
-  const establishSession = async (fbUser: FirebaseUser) => {
+  const establishSession = async (fbUser: FirebaseUser, remember: boolean) => {
     const idToken = await fbUser.getIdToken();
     const res = await api.firebaseSignIn(idToken);
-    localStorage.setItem(TOKEN_KEY, res.token);
+    storeToken(res.token, remember);
     setToken(res.token);
     setUser(res.user);
   };
 
-  const signin = async (email: string, password: string) => {
+  const signin = async (email: string, password: string, remember = true) => {
     try {
+      await applyRememberPreference(remember);
       const cred = await signInWithEmailAndPassword(firebaseAuth, email.trim(), password);
       if (!cred.user.emailVerified) {
         await sendEmailVerification(cred.user).catch(() => undefined);
         await firebaseSignOut(firebaseAuth).catch(() => undefined);
         throw new Error('Verify your email first. We sent a new verification link to your inbox.');
       }
-      await establishSession(cred.user);
+      await establishSession(cred.user, remember);
     } catch (err) {
       throw new Error(describeAuthError(err));
     }
@@ -117,30 +119,30 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   };
 
-  const googleSignin = async () => {
+  const googleSignin = async (remember = true) => {
     try {
+      await applyRememberPreference(remember);
       const cred = await signInWithPopup(firebaseAuth, new GoogleAuthProvider());
-      await establishSession(cred.user);
+      await establishSession(cred.user, remember);
     } catch (err) {
       throw new Error(describeAuthError(err));
     }
   };
 
-  // Always gives the same confirmation, so the form cannot reveal which emails have accounts.
+  // Resolves only when Firebase accepted the request. An unknown email is not reported as an error, so the
+  // form cannot reveal which emails have accounts. Every other failure is shown, never reported as sent.
   const resetPassword = async (email: string) => {
     try {
       await sendPasswordResetEmail(firebaseAuth, email.trim());
     } catch (err) {
       const code = typeof err === 'object' && err && 'code' in err ? String((err as { code: unknown }).code) : '';
-      if (code === 'auth/invalid-email') throw new Error(describeAuthError(err));
-      if (code === 'auth/too-many-requests' || code === 'auth/network-request-failed') {
-        throw new Error(describeAuthError(err));
-      }
+      if (code === 'auth/user-not-found') return;
+      throw new Error(describeAuthError(err));
     }
   };
 
   const logout = () => {
-    localStorage.removeItem(TOKEN_KEY);
+    clearStoredToken();
     setToken(null);
     setUser(null);
     firebaseSignOut(firebaseAuth).catch(() => undefined);
