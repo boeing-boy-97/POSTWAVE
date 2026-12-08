@@ -245,7 +245,9 @@ export const AccountsView: React.FC = () => {
                     Connect
                   </Button>
                 ) : (
-                  <Badge variant="slate">Not available yet</Badge>
+                  <Button variant="outline" size="sm" disabled title="This platform is not configured on the server yet">
+                    Not configured
+                  </Button>
                 )}
               </div>
             );
