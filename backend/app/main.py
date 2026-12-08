@@ -60,6 +60,26 @@ def create_app() -> FastAPI:
             conn.execute(text("SELECT 1"))
         return {"status": "ok"}
 
+    @app.get("/api/health/worker", tags=["ops"])
+    def worker_health() -> dict[str, object]:
+        # Reports whether a publishing worker has recently recorded a heartbeat. Returns no worker ids.
+
+        from sqlalchemy import func, select
+
+        from app.core.time import utcnow
+        from app.database.session import session_factory, set_rls_system
+        from app.models.ops import WorkerHeartbeat
+
+        with session_factory()() as db:
+            set_rls_system(db)
+            latest = db.scalar(select(func.max(WorkerHeartbeat.last_seen_at)))
+        threshold = settings.worker_stale_seconds
+        if latest is None:
+            return {"status": "missing", "seconds_since_heartbeat": None, "stale_after_seconds": threshold}
+        age = int((utcnow() - latest).total_seconds())
+        status = "stale" if age > threshold else "ok"
+        return {"status": status, "seconds_since_heartbeat": max(age, 0), "stale_after_seconds": threshold}
+
     if settings.serve_frontend_dir:
         root = Path(settings.serve_frontend_dir).resolve()
         index = root / "index.html"

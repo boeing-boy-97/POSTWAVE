@@ -37,6 +37,8 @@ class Settings(BaseSettings):
     worker_lease_seconds: int = 300
     worker_max_attempts: int = 5
     worker_poll_seconds: float = 5.0
+    # The health endpoint reports the worker as stale when its last heartbeat is older than this.
+    worker_stale_seconds: int = 120
 
     # Optional: directory with the built frontend (index.html). Served by FastAPI when set.
     serve_frontend_dir: str = ""

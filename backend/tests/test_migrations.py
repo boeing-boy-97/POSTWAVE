@@ -10,7 +10,7 @@ from sqlalchemy import text
 from app.database.session import get_engine
 
 BACKEND = Path(__file__).resolve().parents[1]
-HEAD_REVISION = "a7b8c9d0e1f2"
+HEAD_REVISION = "b8c9d0e1f2a3"
 RLS_REVISION = "c1a2b3d4e5f6"
 PRE_RLS = "ae65df1fa9f8"
 
