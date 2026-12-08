@@ -1,5 +1,6 @@
 """ORM models. Importing this package registers every table on Base.metadata (used by Alembic)."""
 
+from app.models.analytics import MetricSnapshot
 from app.models.audit import AuditLog
 from app.models.content import ApprovalRequest, ContentPost, ContentVersion
 from app.models.identity import User, Workspace, WorkspaceMember
@@ -15,6 +16,7 @@ __all__ = [
     "Campaign",
     "ContentPost",
     "ContentVersion",
+    "MetricSnapshot",
     "OAuthState",
     "OAuthToken",
     "PublishingAttempt",

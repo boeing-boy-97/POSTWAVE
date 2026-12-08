@@ -30,6 +30,7 @@ from app.schemas import (
     ConnectOut,
     JobOut,
     MeOut,
+    MetricSnapshotOut,
     PostCreateIn,
     PostEditIn,
     PostOut,
@@ -45,6 +46,7 @@ from app.schemas import (
 )
 from app.security.tokens import create_access_token
 from app.services import accounts as accounts_svc
+from app.services import analytics as analytics_svc
 from app.services import approvals, auth, content, publishing_jobs, scheduling
 from app.services.workspaces import create_workspace, require_member
 
@@ -368,3 +370,26 @@ def audit(workspace_id: str, user: User = CurrentUser, db: Session = DbSession) 
         select(AuditLog).where(AuditLog.workspace_id == workspace_id).order_by(AuditLog.created_at.desc()).limit(200)
     )
     return [AuditOut.model_validate(r) for r in rows]
+
+
+@router.post("/workspaces/{workspace_id}/accounts/{account_id}/metrics/collect", response_model=list[MetricSnapshotOut])
+def collect_metrics(
+    workspace_id: str, account_id: str, user: User = CurrentUser, db: Session = DbSession
+) -> list[MetricSnapshotOut]:
+    rows = analytics_svc.collect_account_metrics(db, user_id=user.id, workspace_id=workspace_id, account_id=account_id)
+    return [MetricSnapshotOut.model_validate(r) for r in rows]
+
+
+@router.get("/workspaces/{workspace_id}/analytics/snapshots", response_model=list[MetricSnapshotOut])
+def list_metric_snapshots(
+    workspace_id: str,
+    account_id: str | None = Query(default=None, max_length=36),
+    metric: str | None = Query(default=None, max_length=64),
+    limit: int = Query(default=200, ge=1, le=500),
+    user: User = CurrentUser,
+    db: Session = DbSession,
+) -> list[MetricSnapshotOut]:
+    rows = analytics_svc.list_snapshots(
+        db, user_id=user.id, workspace_id=workspace_id, account_id=account_id, metric=metric, limit=limit
+    )
+    return [MetricSnapshotOut.model_validate(r) for r in rows]

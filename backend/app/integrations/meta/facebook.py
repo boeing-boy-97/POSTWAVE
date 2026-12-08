@@ -44,7 +44,7 @@ REQUESTED_SCOPES = ("pages_show_list", "pages_manage_posts", "pages_read_engagem
 class FacebookPagesConnector(Connector):
     platform: ClassVar[str] = "FACEBOOK"
     CAPABILITIES: ClassVar[frozenset[str]] = frozenset(
-        {"authorize_url", "exchange_code", "get_account", "publish", "get_publish_status"}
+        {"authorize_url", "exchange_code", "get_account", "publish", "get_publish_status", "get_insights"}
     )
 
     def __init__(self, *, app_id: str, app_secret: str, graph_version: str, client: GraphClient | None = None) -> None:
@@ -127,6 +127,14 @@ class FacebookPagesConnector(Connector):
             state="PUBLISHED" if published is True else "PROCESSING",
             provider_post_url=permalink if isinstance(permalink, str) and permalink else None,
         )
+
+    # Page-level counts documented on the Page object. Only fields Meta returns are reported; a
+    # missing field stays missing and is never filled with zero.
+    PAGE_INSIGHT_FIELDS: ClassVar[tuple[str, ...]] = ("followers_count", "fan_count")
+
+    def get_insights(self, access_token: str, provider_account_id: str) -> dict[str, Any]:
+        data = self._graph.get(access_token, f"/{provider_account_id}", {"fields": ",".join(self.PAGE_INSIGHT_FIELDS)})
+        return {key: data[key] for key in self.PAGE_INSIGHT_FIELDS if key in data}
 
     def revoke(self, access_token: str) -> None:
         raise UnsupportedCapability(
