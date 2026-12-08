@@ -7,10 +7,17 @@ import signal
 import socket
 import threading
 import uuid
+from collections.abc import Callable
+from datetime import timedelta
+
+from sqlalchemy import delete
+from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
+from app.core.time import utcnow
 from app.database.session import session_factory, set_rls_system
 from app.integrations.meta.setup import register_configured_connectors
+from app.models.ops import WorkerHeartbeat
 from app.publishing.worker import run_once
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
@@ -41,8 +48,27 @@ def main() -> None:
                 logger.info("Pass complete: %s", result)
         except Exception:  # keep the worker alive; log and retry on the next poll
             logger.exception("Worker pass failed; retrying after the poll interval.")
+        _heartbeat(factory, worker_id)
         stop.wait(settings.worker_poll_seconds)
     logger.info("Publishing worker stopped.")
+
+
+def _heartbeat(factory: Callable[[], Session], worker_id: str) -> None:
+    """Record that this worker is alive. A failure here is logged and never stops publishing."""
+    try:
+        with factory() as db:
+            set_rls_system(db)
+            row = db.get(WorkerHeartbeat, worker_id)
+            now = utcnow()
+            # Keep the table small: drop rows from workers that have not been seen for a day.
+            db.execute(delete(WorkerHeartbeat).where(WorkerHeartbeat.last_seen_at < now - timedelta(days=1)))
+            if row is None:
+                db.add(WorkerHeartbeat(worker_id=worker_id, last_seen_at=now))
+            else:
+                row.last_seen_at = now
+            db.commit()
+    except Exception:
+        logger.exception("Could not record worker heartbeat.")
 
 
 if __name__ == "__main__":

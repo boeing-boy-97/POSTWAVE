@@ -37,9 +37,9 @@ services:
       - key: GOOGLE_CLIENT_ID
         sync: false # optional: "Continue with Google" appears only when both Google values are set
       - key: GOOGLE_CLIENT_SECRET
+        sync: false # optional: required with GOOGLE_CLIENT_ID; server-side only
       - key: FIREBASE_PROJECT_ID
         value: gen-lang-client-0791330230 # public Firebase project id; web sign-in verifies ID tokens against it
-        sync: false # server-side only
 
   - type: worker
     name: postwave-ai-worker

@@ -1,3 +1,7 @@
+> **Status note (2026-12-08):** this document may describe an earlier state. For the current audit,
+> see `docs/POSTWAVE_COMPLETE_AUDIT.md`. Statements about the publishing worker, Render blueprint,
+> and platform support may be out of date.
+
 # PostWave Production Audit
 
 Date: 2026-12-08. Branch: `arena/07da37ee-post-ai` (from `main` at `3ed96ed`).

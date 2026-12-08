@@ -1,3 +1,7 @@
+> **Status note (2026-12-08):** this document may describe an earlier state. For the current audit,
+> see `docs/POSTWAVE_COMPLETE_AUDIT.md`. Statements about the publishing worker, Render blueprint,
+> and platform support may be out of date.
+
 # 🌍 Real-World Production Setup Guide
 
 This guide walks you step-by-step through connecting your real-world database (**PostgreSQL / Supabase / Neon**), **Instagram Graph API (Meta)**, **LinkedIn Developer Portal**, **OpenAI**, and **Cloudinary**.

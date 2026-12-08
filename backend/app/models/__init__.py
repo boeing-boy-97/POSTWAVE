@@ -6,6 +6,7 @@ from app.models.content import ApprovalRequest, ContentPost, ContentVersion
 from app.models.identity import User, Workspace, WorkspaceMember
 from app.models.library import AIGeneration, BrandDocument, Campaign, Template
 from app.models.notifications import Notification
+from app.models.ops import WorkerHeartbeat
 from app.models.publishing import PublishingAttempt, PublishingJob
 from app.models.social import OAuthState, OAuthToken, SocialAccount
 
@@ -26,6 +27,7 @@ __all__ = [
     "SocialAccount",
     "Template",
     "User",
+    "WorkerHeartbeat",
     "Workspace",
     "WorkspaceMember",
 ]
