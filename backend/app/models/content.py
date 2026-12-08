@@ -37,7 +37,11 @@ class ContentVersion(Base):
     """Immutable snapshot of a post's body and targets. Edits always create a new row."""
 
     __tablename__ = "content_versions"
-    __table_args__ = (UniqueConstraint("post_id", "version_number", name="uq_content_versions_post_number"),)
+    __table_args__ = (
+        UniqueConstraint("post_id", "version_number", name="uq_content_versions_post_number"),
+        CheckConstraint("media_type IS NULL OR media_type IN ('IMAGE','VIDEO')", name="media_type_valid"),
+        CheckConstraint("(media_url IS NULL) = (media_type IS NULL)", name="media_pair"),
+    )
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
     post_id: Mapped[str] = mapped_column(
@@ -48,6 +52,9 @@ class ContentVersion(Base):
     # JSON array of social_accounts.id values this version publishes to.
     target_account_ids: Mapped[str] = mapped_column(Text, nullable=False)
     content_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    # Optional single public media item. Instagram requires one; other platforms reject media for now.
+    media_url: Mapped[str | None] = mapped_column(Text, nullable=True)
+    media_type: Mapped[str | None] = mapped_column(String(16), nullable=True)
     created_by_id: Mapped[str | None] = mapped_column(
         String(36), ForeignKey("users.id", ondelete="SET NULL"), nullable=True
     )

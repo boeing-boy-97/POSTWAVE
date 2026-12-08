@@ -8,20 +8,34 @@ or placeholder secret.
 from __future__ import annotations
 
 from app.core.config import get_settings
+from app.integrations.instagram.connector import InstagramBusinessConnector
 from app.integrations.meta.facebook import FacebookPagesConnector
 from app.integrations.registry import get_connector, register_connector
 
 
 def register_configured_connectors() -> list[str]:
+    """Register each Meta-family connector whose own credentials are present. Returns their platforms."""
     settings = get_settings()
-    if not (settings.meta_app_id and settings.meta_app_secret):
-        return []
-    if get_connector("FACEBOOK") is None:
-        register_connector(
-            FacebookPagesConnector(
-                app_id=settings.meta_app_id,
-                app_secret=settings.meta_app_secret,
-                graph_version=settings.meta_graph_version,
+    registered: list[str] = []
+    if settings.meta_app_id and settings.meta_app_secret:
+        if get_connector("FACEBOOK") is None:
+            register_connector(
+                FacebookPagesConnector(
+                    app_id=settings.meta_app_id,
+                    app_secret=settings.meta_app_secret,
+                    graph_version=settings.meta_graph_version,
+                )
             )
-        )
-    return ["FACEBOOK"]
+        registered.append("FACEBOOK")
+    # Instagram has its own app id and secret (Instagram Business Login), separate from the Facebook app.
+    if settings.instagram_app_id and settings.instagram_app_secret:
+        if get_connector("INSTAGRAM") is None:
+            register_connector(
+                InstagramBusinessConnector(
+                    app_id=settings.instagram_app_id,
+                    app_secret=settings.instagram_app_secret,
+                    graph_version=settings.instagram_graph_version,
+                )
+            )
+        registered.append("INSTAGRAM")
+    return registered

@@ -50,7 +50,12 @@ def _schedule_in_session(
     apply_transition(post, PostStatus.SCHEDULED)
     post.scheduled_at = when
     ensure_jobs_for_version(
-        db, post=post, version=version, available_at=when, max_attempts=get_settings().worker_max_attempts
+        db,
+        actor_user_id=user_id,
+        post=post,
+        version=version,
+        available_at=when,
+        max_attempts=get_settings().worker_max_attempts,
     )
     record(
         db,
@@ -123,7 +128,12 @@ def publish_now(db: Session, *, user_id: str, workspace_id: str, post_id: str, n
     apply_transition(post, PostStatus.PUBLISHING)
     post.failure_summary = None
     ensure_jobs_for_version(
-        db, post=post, version=version, available_at=now, max_attempts=get_settings().worker_max_attempts
+        db,
+        actor_user_id=user_id,
+        post=post,
+        version=version,
+        available_at=now,
+        max_attempts=get_settings().worker_max_attempts,
     )
     record(
         db,

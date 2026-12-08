@@ -27,7 +27,17 @@ def team(db):
     admin = _member(db, ws, "admin@example.com", "admin")
     viewer = _member(db, ws, "viewer@example.com", "viewer")
     account = make_account(db, ws)
-    return {"owner": owner, "ws": ws, "editor": editor, "admin": admin, "viewer": viewer, "account": account}
+    # The editor drafts against an account they connected themselves. Members cannot target each other's accounts.
+    editor_account = make_account(db, ws, provider_account_id="acct-editor", owner_user_id=editor.id)
+    return {
+        "owner": owner,
+        "ws": ws,
+        "editor": editor,
+        "admin": admin,
+        "viewer": viewer,
+        "account": account,
+        "editor_account": editor_account,
+    }
 
 
 def _member(db, ws, email, role):
@@ -46,7 +56,7 @@ def _kinds(db, user, ws):
 def test_submit_notifies_approvers_but_not_the_submitter(db, team):
     ws, editor, owner, admin = team["ws"], team["editor"], team["owner"], team["admin"]
     post = content.create_post(
-        db, user_id=editor.id, workspace_id=ws.id, body="Draft", account_ids=[team["account"].id], timezone="UTC"
+        db, user_id=editor.id, workspace_id=ws.id, body="Draft", account_ids=[team["editor_account"].id], timezone="UTC"
     )
     approvals.submit(db, user_id=editor.id, workspace_id=ws.id, post_id=post.id)
     assert _kinds(db, owner, ws) == ["approval.requested"]
@@ -58,7 +68,7 @@ def test_submit_notifies_approvers_but_not_the_submitter(db, team):
 def test_approve_notifies_the_author_only(db, team):
     ws, editor, owner = team["ws"], team["editor"], team["owner"]
     post = content.create_post(
-        db, user_id=editor.id, workspace_id=ws.id, body="Draft", account_ids=[team["account"].id], timezone="UTC"
+        db, user_id=editor.id, workspace_id=ws.id, body="Draft", account_ids=[team["editor_account"].id], timezone="UTC"
     )
     approvals.submit(db, user_id=editor.id, workspace_id=ws.id, post_id=post.id)
     approvals.approve(db, user_id=owner.id, workspace_id=ws.id, post_id=post.id, version_number=1, comment=None)
@@ -69,7 +79,7 @@ def test_approve_notifies_the_author_only(db, team):
 def test_reject_notifies_the_author(db, team):
     ws, editor, owner = team["ws"], team["editor"], team["owner"]
     post = content.create_post(
-        db, user_id=editor.id, workspace_id=ws.id, body="Draft", account_ids=[team["account"].id], timezone="UTC"
+        db, user_id=editor.id, workspace_id=ws.id, body="Draft", account_ids=[team["editor_account"].id], timezone="UTC"
     )
     approvals.submit(db, user_id=editor.id, workspace_id=ws.id, post_id=post.id)
     approvals.reject(db, user_id=owner.id, workspace_id=ws.id, post_id=post.id, comment="Tone")
@@ -134,7 +144,12 @@ def test_only_the_recipient_sees_and_marks_their_notifications(db, team):
 def test_viewers_do_not_receive_approval_requests(db, team):
     ws, viewer = team["ws"], team["viewer"]
     post = content.create_post(
-        db, user_id=team["editor"].id, workspace_id=ws.id, body="D", account_ids=[team["account"].id], timezone="UTC"
+        db,
+        user_id=team["editor"].id,
+        workspace_id=ws.id,
+        body="D",
+        account_ids=[team["editor_account"].id],
+        timezone="UTC",
     )
     approvals.submit(db, user_id=team["editor"].id, workspace_id=ws.id, post_id=post.id)
     assert _kinds(db, viewer, ws) == []

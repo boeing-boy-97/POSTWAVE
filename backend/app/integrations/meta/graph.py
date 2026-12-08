@@ -41,6 +41,38 @@ def appsecret_proof(access_token: str, app_secret: str) -> str:
     return hmac.new(app_secret.encode(), access_token.encode(), hashlib.sha256).hexdigest()
 
 
+def raise_for_graph_error(response: httpx.Response) -> None:
+    """Map a Meta error response to the connector error taxonomy. Shared with the Instagram connector.
+
+    Accepts both shapes Meta uses: {"error": {...}} from the Graph API, and the flat
+    {"error_type", "code", "error_message"} returned by Instagram's token endpoints.
+    """
+    if response.status_code < 400:
+        return
+    error: dict[str, Any] = {}
+    try:
+        body = response.json()
+        if isinstance(body, dict) and isinstance(body.get("error"), dict):
+            error = body["error"]
+        elif isinstance(body, dict) and "error_message" in body:
+            error = {"message": body["error_message"], "code": body.get("code")}
+    except ValueError:
+        pass
+    code = error.get("code")
+    message = str(error.get("message") or f"Meta returned HTTP {response.status_code}.")[:300]
+    retry_after = None
+    if response.headers.get("retry-after", "").isdigit():
+        retry_after = int(response.headers["retry-after"])
+
+    if response.status_code >= 500 or error.get("is_transient") is True:
+        raise ProviderTransient(message, retry_after=retry_after)
+    if (isinstance(code, int) and code in RATE_LIMIT_CODES) or response.status_code == 429:
+        raise ProviderRateLimited(message, retry_after=retry_after)
+    if isinstance(code, int) and code in AUTH_CODES:
+        raise ProviderAuthError(message)
+    raise ProviderRejected(message)
+
+
 class GraphClient:
     def __init__(self, *, app_secret: str, version: str, transport: httpx.BaseTransport | None = None) -> None:
         self._app_secret = app_secret
@@ -63,28 +95,7 @@ class GraphClient:
 
     @staticmethod
     def _raise_for_graph_error(response: httpx.Response) -> None:
-        if response.status_code < 400:
-            return
-        error: dict[str, Any] = {}
-        try:
-            body = response.json()
-            if isinstance(body, dict) and isinstance(body.get("error"), dict):
-                error = body["error"]
-        except ValueError:
-            pass
-        code = error.get("code")
-        message = str(error.get("message") or f"Meta returned HTTP {response.status_code}.")[:300]
-        retry_after = None
-        if response.headers.get("retry-after", "").isdigit():
-            retry_after = int(response.headers["retry-after"])
-
-        if response.status_code >= 500 or error.get("is_transient") is True:
-            raise ProviderTransient(message, retry_after=retry_after)
-        if (isinstance(code, int) and code in RATE_LIMIT_CODES) or response.status_code == 429:
-            raise ProviderRateLimited(message, retry_after=retry_after)
-        if isinstance(code, int) and code in AUTH_CODES:
-            raise ProviderAuthError(message)
-        raise ProviderRejected(message)
+        raise_for_graph_error(response)
 
     def _send(self, method: str, path: str, **kwargs: Any) -> dict[str, Any]:
         """Send a request. POST-level network failures after sending are ambiguous."""

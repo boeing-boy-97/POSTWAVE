@@ -10,9 +10,9 @@ class Role:
     VIEWER = "viewer"
 
     ALL = (OWNER, ADMIN, EDITOR, VIEWER)
-    # Connecting/disconnecting accounts, approving, scheduling and publishing.
+    # Approving, scheduling and publishing. Only the account owner may publish through their account.
     APPROVERS = frozenset({OWNER, ADMIN})
-    # Creating and editing drafts.
+    # Creating and editing drafts, and connecting or disconnecting accounts the caller owns.
     WRITERS = frozenset({OWNER, ADMIN, EDITOR})
     READERS = frozenset(ALL)
 
@@ -112,3 +112,5 @@ class AttemptOutcome:
     RECONCILE_ERROR = "RECONCILE_ERROR"
     CANCELLED = "CANCELLED"
     MANUALLY_RESOLVED = "MANUALLY_RESOLVED"
+    # The platform accepted the upload but is still processing it. Not a failure; polled again later.
+    PROCESSING = "PROCESSING"

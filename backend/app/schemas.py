@@ -81,6 +81,7 @@ class AccountOut(_Out):
     provider_account_id: str
     display_name: str
     handle: str | None
+    account_type: str | None
     status: str
     connected_at: datetime
     disconnected_at: datetime | None
@@ -103,6 +104,7 @@ class PostCreateIn(BaseModel):
     body: str = Field(min_length=1, max_length=10_000)
     account_ids: list[str] = Field(min_length=1, max_length=20)
     timezone: str = Field(default="UTC", max_length=64)
+    media_url: str | None = Field(default=None, max_length=2048)
 
     @field_validator("timezone")
     @classmethod
@@ -113,6 +115,7 @@ class PostCreateIn(BaseModel):
 class PostEditIn(BaseModel):
     body: str = Field(min_length=1, max_length=10_000)
     account_ids: list[str] = Field(min_length=1, max_length=20)
+    media_url: str | None = Field(default=None, max_length=2048)
 
 
 class VersionOut(_Out):
@@ -128,6 +131,8 @@ class PostOut(BaseModel):
     status: str
     body: str
     target_account_ids: list[str]
+    media_url: str | None
+    media_type: str | None
     latest_version_number: int
     approved_version_number: int | None
     scheduled_at: datetime | None

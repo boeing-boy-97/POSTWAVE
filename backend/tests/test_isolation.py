@@ -88,7 +88,7 @@ def test_editor_can_draft_but_not_approve_or_schedule(db):
 
     _owner, ws = _user(db, "owner5@example.com")
     editor = _member(db, ws, "editor5@example.com", Role.EDITOR)
-    account = make_account(db, ws)
+    account = make_account(db, ws, owner_user_id=editor.id)
     post = content.create_post(
         db, user_id=editor.id, workspace_id=ws.id, body="draft", account_ids=[account.id], timezone="UTC"
     )

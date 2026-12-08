@@ -125,6 +125,7 @@ def _account_out(a: SocialAccount) -> AccountOut:
         provider_account_id=a.provider_account_id,
         display_name=a.display_name,
         handle=a.handle,
+        account_type=a.account_type,
         status=a.status,
         connected_at=a.connected_at,
         disconnected_at=a.disconnected_at,
@@ -164,6 +165,8 @@ def _post_out(db: Session, post: ContentPost) -> PostOut:
         status=post.status,
         body=version.body,
         target_account_ids=json.loads(version.target_account_ids),
+        media_url=version.media_url,
+        media_type=version.media_type,
         latest_version_number=post.latest_version_number,
         approved_version_number=post.approved_version_number,
         scheduled_at=post.scheduled_at,
@@ -194,6 +197,7 @@ def create_post(workspace_id: str, body: PostCreateIn, user: User = CurrentUser,
         body=body.body,
         account_ids=body.account_ids,
         timezone=body.timezone,
+        media_url=body.media_url,
     )
     return _post_out(db, post)
 
@@ -214,6 +218,7 @@ def edit_post(
         post_id=post_id,
         body=body.body,
         account_ids=body.account_ids,
+        media_url=body.media_url,
     )
     return _post_out(db, post)
 

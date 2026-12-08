@@ -34,6 +34,7 @@ import {
   MessageSquare
 } from 'lucide-react';
 import { api } from '../../lib/api';
+import { publishEligibilityProblem } from '../../lib/accountMessages';
 import { useToast } from '../ui/Toast';
 import { Button } from '../ui/Button';
 import { Badge } from '../ui/Badge';
@@ -71,6 +72,8 @@ export const PostComposer: React.FC<PostComposerProps> = ({
 
   const [mediaUrl, setMediaUrl] = useState('https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?w=800&auto=format&fit=crop&q=80');
   const [mediaType, setMediaType] = useState<'image' | 'video'>('image');
+  // Media that will actually be saved with the post. Null means text only; the preview above is not attached.
+  const [attachedMediaUrl, setAttachedMediaUrl] = useState<string | null>(null);
 
   const defaultSchedule = initialDate
     ? new Date(initialDate).toISOString().slice(0, 16)
@@ -102,8 +105,10 @@ export const PostComposer: React.FC<PostComposerProps> = ({
         api.getStockPresets(),
       ]);
       setAccounts(accs || []);
-      if (accs && accs.length > 0) {
-        setSelectedAccountIds(accs.map((a: any) => a.id));
+      // Only connected accounts are selected by default. Accounts that need reconnecting cannot be picked.
+      const usable = (accs || []).filter((a: any) => a.status === 'CONNECTED');
+      if (usable.length > 0) {
+        setSelectedAccountIds(usable.map((a: any) => a.id));
       }
       setStockPresets(presets || []);
     } catch (e) {
@@ -112,6 +117,11 @@ export const PostComposer: React.FC<PostComposerProps> = ({
   };
 
   const toggleAccount = (accId: string, platform: string) => {
+    const target = accounts.find((a) => a.id === accId);
+    if (target && target.status !== 'CONNECTED' && !selectedAccountIds.includes(accId)) {
+      addToast('Reconnect this account before selecting it', 'info');
+      return;
+    }
     if (selectedAccountIds.includes(accId)) {
       if (selectedAccountIds.length === 1) {
         addToast('At least one connected channel must be selected', 'info');
@@ -152,6 +162,7 @@ export const PostComposer: React.FC<PostComposerProps> = ({
     try {
       const url = await api.uploadMedia(file);
       setMediaUrl(url);
+      setAttachedMediaUrl(url);
       addToast('Media uploaded to server successfully!', 'success');
       setShowMediaPicker(false);
     } catch (err: any) {
@@ -189,6 +200,15 @@ export const PostComposer: React.FC<PostComposerProps> = ({
     addToast('Inserted into Master Content Editor', 'success');
   };
 
+  const selectedPlatforms = accounts
+    .filter((a) => selectedAccountIds.includes(a.id))
+    .map((a) => String(a.platform).toUpperCase());
+  const eligibilityProblem = publishEligibilityProblem({
+    selectedPlatforms,
+    mediaUrl: attachedMediaUrl,
+    caption: masterContent || (platformVariants[activeEditorTab] || ''),
+  });
+
   const handleSavePost = async (action: 'DRAFT' | 'SUBMIT') => {
     const activeText = activeEditorTab === 'MASTER' ? masterContent : (platformVariants[activeEditorTab] || masterContent);
     if (!activeText.trim()) {
@@ -201,6 +221,11 @@ export const PostComposer: React.FC<PostComposerProps> = ({
       return;
     }
 
+    if (eligibilityProblem) {
+      addToast(eligibilityProblem, 'error');
+      return;
+    }
+
     setIsSubmitting(true);
     try {
       // The post model stores one body and its target accounts. Platform variants and media are not stored yet.
@@ -209,6 +234,7 @@ export const PostComposer: React.FC<PostComposerProps> = ({
         content: masterContent || activeText,
         timezone,
         submit: action === 'SUBMIT',
+        mediaUrl: attachedMediaUrl,
       });
 
       if (action === 'SUBMIT') {
@@ -358,12 +384,15 @@ export const PostComposer: React.FC<PostComposerProps> = ({
                 accounts.map((acc) => {
                   const isSelected = selectedAccountIds.includes(acc.id);
                   const plat = acc.platform.toUpperCase();
+                  const needsReconnect = acc.status !== 'CONNECTED';
 
                   return (
                     <button
                       key={acc.id}
                       type="button"
                       onClick={() => toggleAccount(acc.id, acc.platform)}
+                      title={needsReconnect ? 'Reconnect this account before selecting it' : undefined}
+                      aria-disabled={needsReconnect && !isSelected ? true : undefined}
                       className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border transition-all ${
                         isSelected
                           ? plat === 'INSTAGRAM'
@@ -382,6 +411,7 @@ export const PostComposer: React.FC<PostComposerProps> = ({
                       {plat === 'YOUTUBE' && <Youtube className="w-3.5 h-3.5 text-rose-600" />}
                       {plat === 'FACEBOOK' && <Facebook className="w-3.5 h-3.5 text-blue-600" />}
                       <span>{acc.accountName}</span>
+                      {needsReconnect && <span className="text-[10px] font-semibold text-amber-700">Reconnect</span>}
                       {isSelected && <CheckCircle2 className="w-3 h-3 ml-0.5" />}
                     </button>
                   );
@@ -475,10 +505,16 @@ export const PostComposer: React.FC<PostComposerProps> = ({
 
             <div className="p-2.5 rounded-lg border border-slate-200 bg-slate-50/50 flex items-center justify-between gap-3">
               <div className="flex items-center gap-2.5">
-                <img src={mediaUrl} alt="Media" className="w-12 h-12 rounded-md object-cover border border-slate-200 shadow-xs" />
+                {attachedMediaUrl ? (
+                  <img src={attachedMediaUrl} alt="Media" className="w-12 h-12 rounded-md object-cover border border-slate-200 shadow-xs" />
+                ) : null}
                 <div>
-                  <span className="text-xs font-semibold text-slate-800 block truncate max-w-[200px]">Attached Media</span>
-                  <span className="text-[11px] text-slate-400">Ready for multi-channel dispatch</span>
+                  <span className="text-xs font-semibold text-slate-800 block truncate max-w-[200px]">
+                    {attachedMediaUrl ? 'Attached Media' : 'No media attached'}
+                  </span>
+                  <span className="text-[11px] text-slate-400">
+                    {attachedMediaUrl ? 'Ready for multi-channel dispatch' : 'Instagram needs a JPEG image or MP4/MOV video'}
+                  </span>
                 </div>
               </div>
 
@@ -496,13 +532,16 @@ export const PostComposer: React.FC<PostComposerProps> = ({
                   {stockPresets.map((img) => (
                     <div
                       key={img.id}
-                      onClick={() => setMediaUrl(img.url)}
+                      onClick={() => {
+                        setMediaUrl(img.url);
+                        setAttachedMediaUrl(img.url);
+                      }}
                       className={`relative rounded-md overflow-hidden cursor-pointer border-2 transition-all ${
-                        mediaUrl === img.url ? 'border-indigo-600' : 'border-transparent hover:opacity-80'
+                        attachedMediaUrl === img.url ? 'border-indigo-600' : 'border-transparent hover:opacity-80'
                       }`}
                     >
                       <img src={img.url} alt={img.title} className="w-full h-14 object-cover" />
-                      {mediaUrl === img.url && (
+                      {attachedMediaUrl === img.url && (
                         <div className="absolute inset-0 bg-indigo-600/30 flex items-center justify-center">
                           <Check className="w-4 h-4 text-white" />
                         </div>
@@ -525,12 +564,18 @@ export const PostComposer: React.FC<PostComposerProps> = ({
           </div>
 
           {/* Submission Action Bar */}
+          {eligibilityProblem && (
+            <p className="text-[11px] text-amber-800 bg-amber-50 border border-amber-200 rounded-lg p-2.5 leading-relaxed">
+              {eligibilityProblem}
+            </p>
+          )}
+
           <div className="flex flex-wrap items-center justify-between gap-2.5 pt-2 border-t border-slate-100">
-            <Button variant="secondary" size="md" type="button" onClick={() => handleSavePost('DRAFT')} disabled={isSubmitting} icon={<Save className="w-3.5 h-3.5" />}>
+            <Button variant="secondary" size="md" type="button" onClick={() => handleSavePost('DRAFT')} disabled={isSubmitting || !!eligibilityProblem} icon={<Save className="w-3.5 h-3.5" />}>
               Save Draft
             </Button>
 
-            <Button variant="primary" size="md" type="button" onClick={() => handleSavePost('SUBMIT')} loading={isSubmitting} disabled={isOverLimit} icon={<Send className="w-3.5 h-3.5" />}>
+            <Button variant="primary" size="md" type="button" onClick={() => handleSavePost('SUBMIT')} loading={isSubmitting} disabled={isOverLimit || !!eligibilityProblem} icon={<Send className="w-3.5 h-3.5" />}>
               Submit for Approval
             </Button>
           </div>

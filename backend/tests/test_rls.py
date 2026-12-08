@@ -46,6 +46,7 @@ def world(db):
         scopes="",
         status=AccountStatus.CONNECTED,
         connected_at=utcnow(),
+        owner_user_id=alice.id,
     )
     db.add(account)
     db.flush()  # the token references the account; flush first so the insert order is explicit
