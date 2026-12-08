@@ -15,7 +15,8 @@ import {
   Repeat2,
   Ban,
   RefreshCw,
-  ExternalLink
+  ExternalLink,
+  ShieldCheck
 } from 'lucide-react';
 import { api } from '../../lib/api';
 import { useToast } from '../ui/Toast';
@@ -39,6 +40,45 @@ export const PostCard: React.FC<PostCardProps> = ({ post, onRefresh, onEdit }) =
       onRefresh();
     } catch (err: any) {
       addToast(err.message || 'Failed to publish post', 'error');
+    }
+  };
+
+  const [scheduleAt, setScheduleAt] = useState('');
+
+  const handleSubmitForApproval = async (e: React.MouseEvent) => {
+    e.stopPropagation();
+    try {
+      await api.submitPost(post.id);
+      addToast('Submitted for approval', 'success');
+      onRefresh();
+    } catch (err: any) {
+      addToast(err.message || 'Failed to submit for approval', 'error');
+    }
+  };
+
+  const handleApprove = async (e: React.MouseEvent) => {
+    e.stopPropagation();
+    try {
+      await api.approvePost(post.id, post.latestVersionNumber);
+      addToast('Post approved. Choose when to publish it.', 'success');
+      onRefresh();
+    } catch (err: any) {
+      addToast(err.message || 'Failed to approve post', 'error');
+    }
+  };
+
+  const handleSchedule = async (e: React.MouseEvent) => {
+    e.stopPropagation();
+    if (!scheduleAt) {
+      addToast('Choose a date and time first', 'error');
+      return;
+    }
+    try {
+      await api.schedulePost(post.id, new Date(scheduleAt).toISOString());
+      addToast('Post scheduled', 'success');
+      onRefresh();
+    } catch (err: any) {
+      addToast(err.message || 'Failed to schedule post', 'error');
     }
   };
 
@@ -130,6 +170,16 @@ export const PostCard: React.FC<PostCardProps> = ({ post, onRefresh, onEdit }) =
               {isDraft && (
                 <span className="px-2.5 py-1 rounded-full text-[10px] font-extrabold bg-slate-700 text-white shadow-xs">
                   Draft
+                </span>
+              )}
+              {status === 'PENDING_APPROVAL' && (
+                <span className="px-2.5 py-1 rounded-full text-[10px] font-extrabold bg-violet-600 text-white shadow-xs">
+                  Awaiting approval
+                </span>
+              )}
+              {status === 'APPROVED' && (
+                <span className="px-2.5 py-1 rounded-full text-[10px] font-extrabold bg-emerald-600 text-white shadow-xs">
+                  Approved
                 </span>
               )}
               {isFailed && (
@@ -244,12 +294,49 @@ export const PostCard: React.FC<PostCardProps> = ({ post, onRefresh, onEdit }) =
 
             {isDraft && (
               <button
-                onClick={handlePublishNow}
+                onClick={handleSubmitForApproval}
                 className="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-bold flex items-center gap-1 shadow-xs transition-all"
               >
                 <Send className="w-3 h-3" />
-                <span>Publish</span>
+                <span>Submit for approval</span>
               </button>
+            )}
+
+            {status === 'PENDING_APPROVAL' && (
+              <button
+                onClick={handleApprove}
+                className="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold flex items-center gap-1 shadow-xs transition-all"
+              >
+                <ShieldCheck className="w-3 h-3" />
+                <span>Approve</span>
+              </button>
+            )}
+
+            {status === 'APPROVED' && (
+              <>
+                <input
+                  type="datetime-local"
+                  aria-label="Schedule time"
+                  value={scheduleAt}
+                  onClick={(e) => e.stopPropagation()}
+                  onChange={(e) => setScheduleAt(e.target.value)}
+                  className="h-7 px-2 rounded-md bg-white border border-slate-200 text-[11px] text-slate-800 font-semibold"
+                />
+                <button
+                  onClick={handleSchedule}
+                  className="px-3 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-[11px] font-bold flex items-center gap-1 shadow-xs transition-all"
+                >
+                  <Calendar className="w-3 h-3" />
+                  <span>Schedule</span>
+                </button>
+                <button
+                  onClick={handlePublishNow}
+                  className="px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-black text-white text-[11px] font-bold flex items-center gap-1 shadow-xs transition-all"
+                >
+                  <Send className="w-3 h-3" />
+                  <span>Publish now</span>
+                </button>
+              </>
             )}
           </div>
         </div>

@@ -39,25 +39,28 @@ export const AnalyticsDashboard: React.FC = () => {
     }
   };
 
+  // Engagement numbers are only shown when a real provider source exists. Otherwise they are dashes, never zeros.
+  const metricsOn = analytics?.metricsAvailable === true;
+
   const statCards = [
     {
       title: 'Total Reach',
-      value: (analytics?.totalReach || 0).toLocaleString(),
-      change: '+18.4% vs last period',
+      value: metricsOn ? (analytics?.totalReach ?? 0).toLocaleString() : '—',
+      change: metricsOn ? 'Measured across channels' : 'Needs provider analytics (Stage 3)',
       icon: Eye,
       color: 'text-indigo-600',
     },
     {
       title: 'Total Impressions',
-      value: (analytics?.totalImpressions || 0).toLocaleString(),
-      change: 'Measured across channels',
+      value: metricsOn ? (analytics?.totalImpressions ?? 0).toLocaleString() : '—',
+      change: metricsOn ? 'Measured across channels' : 'Needs provider analytics (Stage 3)',
       icon: TrendingUp,
       color: 'text-violet-600',
     },
     {
       title: 'Avg Engagement Rate',
-      value: `${analytics?.averageEngagementRate || 0}%`,
-      change: 'Derived from live posts',
+      value: metricsOn ? `${analytics?.averageEngagementRate ?? 0}%` : '—',
+      change: metricsOn ? 'Derived from live posts' : 'Needs provider analytics (Stage 3)',
       icon: Heart,
       color: 'text-pink-600',
     },
