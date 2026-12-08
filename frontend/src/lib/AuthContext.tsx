@@ -51,6 +51,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     };
 
     initAuth();
+
+    const onExpired = () => {
+      setUser(null);
+      setToken(null);
+    };
+    window.addEventListener('postwave:session-expired', onExpired);
+    return () => window.removeEventListener('postwave:session-expired', onExpired);
   }, []);
 
   const signin = async (email: string, password: string) => {

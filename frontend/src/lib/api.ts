@@ -25,7 +25,14 @@ async function request(path: string, init: RequestInit = {}, fallback = 'Request
   } catch {
     json = {};
   }
-  if (!res.ok) throw new Error(json.error || fallback);
+  if (!res.ok) {
+    // An expired or revoked session must sign the user out, not leave stale screens behind.
+    if (res.status === 401 && localStorage.getItem(TOKEN_KEY)) {
+      localStorage.removeItem(TOKEN_KEY);
+      window.dispatchEvent(new Event('postwave:session-expired'));
+    }
+    throw new Error(json.error || fallback);
+  }
   return json;
 }
 
