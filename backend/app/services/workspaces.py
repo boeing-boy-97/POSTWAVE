@@ -51,3 +51,27 @@ def get_post(db: Session, workspace_id: str, post_id: str) -> ContentPost:
     if post is None:
         raise NotFound("Post not found.")
     return post
+
+
+def primary_workspace_id(db: Session, user_id: str) -> str:
+    """The workspace a user's per-user library content is attached to: their oldest owned workspace.
+
+    Used only where a library feature must create workspace content (campaign approval). Multi-
+    workspace selection is part of the Stage 2 frontend integration.
+    """
+    row = db.scalar(
+        select(WorkspaceMember.workspace_id)
+        .where(WorkspaceMember.user_id == user_id, WorkspaceMember.role == Role.OWNER)
+        .order_by(WorkspaceMember.created_at)
+        .limit(1)
+    )
+    if row is None:
+        row = db.scalar(
+            select(WorkspaceMember.workspace_id)
+            .where(WorkspaceMember.user_id == user_id)
+            .order_by(WorkspaceMember.created_at)
+            .limit(1)
+        )
+    if row is None:
+        raise NotFound("No workspace is available for this account.")
+    return row

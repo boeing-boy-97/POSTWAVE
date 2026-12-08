@@ -13,6 +13,9 @@ class User(Base, TimestampMixin):
     email: Mapped[str] = mapped_column(String(320), unique=True, nullable=False)
     password_hash: Mapped[str] = mapped_column(String(255), nullable=False)
     name: Mapped[str] = mapped_column(String(120), nullable=False)
+    brand_voice: Mapped[str | None] = mapped_column(
+        String(500), nullable=True, default="Professional, clear, insightful, and engaging"
+    )
 
 
 class Workspace(Base, TimestampMixin):

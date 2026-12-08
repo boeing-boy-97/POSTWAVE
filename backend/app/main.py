@@ -10,6 +10,7 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy import text
 
+from app.api.library import router as library_router
 from app.api.oauth import router as oauth_router
 from app.api.routes import router as api_router
 from app.core.config import get_settings
@@ -36,6 +37,7 @@ def create_app() -> FastAPI:
     )
     register_error_handlers(app)
     app.include_router(api_router)
+    app.include_router(library_router)
     app.include_router(oauth_router)
 
     @app.get("/api/health", tags=["ops"])

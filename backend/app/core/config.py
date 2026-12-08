@@ -41,6 +41,17 @@ class Settings(BaseSettings):
     # Optional: directory with the built frontend (index.html). Served by FastAPI when set.
     serve_frontend_dir: str = ""
 
+    # Optional AI provider (server-side key, never sent to the browser). Without it the API returns
+    # labelled template output instead of pretending to be a model.
+    openai_api_key: str = ""
+    ai_model: str = "gpt-4o-mini"
+    ai_max_tokens: int = 800
+
+    # Optional media storage. Without Cloudinary, uploads fail explicitly (no ephemeral local disk).
+    cloudinary_cloud_name: str = ""
+    cloudinary_api_key: str = ""
+    cloudinary_api_secret: str = ""
+
     @field_validator("database_url")
     @classmethod
     def _require_postgres(cls, value: str) -> str:
