@@ -98,6 +98,23 @@ class Settings(BaseSettings):
             raise ValueError("ENCRYPTION_ACTIVE_KEY_ID must match one of the ids in ENCRYPTION_KEYS.")
         return self
 
+    @model_validator(mode="after")
+    def _production_rules(self) -> Settings:
+        """Production refuses to start with development defaults, placeholders, or plain-HTTP public URLs."""
+        if self.app_env != "production":
+            return self
+        for name, value in (("FRONTEND_URL", self.frontend_url), ("PUBLIC_API_URL", self.public_api_url)):
+            if not value.startswith("https://"):
+                raise ValueError(f"{name} must be an https:// URL in production.")
+            if "localhost" in value or "127.0.0.1" in value:
+                raise ValueError(f"{name} must not point at localhost in production.")
+        if "REPLACE" in self.jwt_secret.upper() or "changeme" in self.jwt_secret.lower():
+            raise ValueError("JWT_SECRET looks like a placeholder. Generate a random value.")
+        for key_id, key in self.encryption_key_map.items():
+            if key == b"\x00" * 32 or key == b"\x01" * 32 or key == b"\x02" * 32:
+                raise ValueError(f"Encryption key '{key_id}' is a placeholder. Generate a random key.")
+        return self
+
 
 @lru_cache
 def get_settings() -> Settings:

@@ -248,10 +248,18 @@ def test_docs_hidden_in_production(monkeypatch):
     from app.core import config as cfg
 
     monkeypatch.setenv("APP_ENV", "production")
+    monkeypatch.setenv("FRONTEND_URL", "https://app.example.com")
+    monkeypatch.setenv("PUBLIC_API_URL", "https://api.example.com")
+    monkeypatch.setenv("ENCRYPTION_KEYS", "k1:" + "9f" * 16 + "a3" * 16)
+    monkeypatch.setenv("JWT_SECRET", "q8Zr2Lw0vN5tXc7Gh1Bm4Kp9Ys3Df6Ju-prod-test")
     cfg.get_settings.cache_clear()
     try:
         prod = create_app()
         assert prod.docs_url is None and prod.openapi_url is None
     finally:
         monkeypatch.setenv("APP_ENV", "test")
+        monkeypatch.delenv("FRONTEND_URL", raising=False)
+        monkeypatch.delenv("PUBLIC_API_URL", raising=False)
+        monkeypatch.setenv("ENCRYPTION_KEYS", "k1:" + "01" * 32 + ",k0:" + "02" * 32)
+        monkeypatch.setenv("JWT_SECRET", "test-secret-test-secret-test-secret-0123456789")
         cfg.get_settings.cache_clear()
