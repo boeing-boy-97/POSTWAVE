@@ -11,12 +11,14 @@ from app.core.config import get_settings
 from app.core.errors import AppError, BadGateway, Conflict, NotFound, PlatformNotAvailable, Unprocessable
 from app.core.time import utcnow
 from app.domain.enums import AccountStatus, Platform, Role
+from app.domain.usage import CONNECTED_ACCOUNTS
 from app.integrations.base import ProviderError, TokenSet
 from app.integrations.registry import get_connector
 from app.models import OAuthState, OAuthToken, SocialAccount
 from app.models.base import new_id
 from app.security.pkce import code_challenge_s256, hash_state, new_code_verifier, new_state
 from app.security.vault import get_vault
+from app.services import usage
 from app.services.audit import record
 from app.services.publishing_jobs import cancel_jobs_for_account
 from app.services.workspaces import membership_for, require_member
@@ -63,6 +65,7 @@ def start_connection(
     # Any writer may connect an account they will own. Scheduling and publishing stay approver-only.
     require_member(db, user_id, workspace_id, Role.WRITERS)
     connector = _require_connector(platform)
+    usage.enforce(db, workspace_id=workspace_id, metric=CONNECTED_ACCOUNTS)
 
     now = now or utcnow()
     verifier = new_code_verifier()

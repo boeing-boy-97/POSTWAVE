@@ -14,12 +14,12 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import datetime
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.core.errors import Conflict, PlatformNotAvailable, Unprocessable
 from app.core.time import utcnow
-from app.domain.enums import AccountStatus, Role
+from app.domain.enums import AccountStatus, Platform, Role
 from app.integrations.base import ProviderError
 from app.integrations.registry import get_connector
 from app.models import MetricSnapshot, SocialAccount
@@ -149,3 +149,50 @@ def list_snapshots(
         stmt = stmt.where(MetricSnapshot.metric_name == metric)
     stmt = stmt.order_by(MetricSnapshot.collected_at.desc(), MetricSnapshot.id.desc()).limit(min(max(limit, 1), 500))
     return list(db.scalars(stmt))
+
+
+# --- status view -----------------------------------------------------------------------------
+# Honest per-platform status for the analytics page. It reports what is wired, never a number.
+NOT_IMPLEMENTED_STATE = "NOT_IMPLEMENTED"
+NO_CONNECTED_ACCOUNT_STATE = "NO_CONNECTED_ACCOUNT"
+NOT_COLLECTED_STATE = "NOT_COLLECTED"
+COLLECTED_STATE = "COLLECTED"
+
+
+def analytics_status(db: Session, *, user_id: str, workspace_id: str) -> list[dict[str, object]]:
+    require_member(db, user_id, workspace_id, Role.ALL)
+    rows: list[dict[str, object]] = []
+    for platform in Platform.ALL:
+        metrics = SUPPORTED_METRICS.get(platform, ())
+        connected = db.scalar(
+            select(func.count())
+            .select_from(SocialAccount)
+            .where(
+                SocialAccount.workspace_id == workspace_id,
+                SocialAccount.platform == platform,
+                SocialAccount.status != AccountStatus.DISCONNECTED,
+            )
+        )
+        latest = db.scalar(
+            select(func.max(MetricSnapshot.collected_at)).where(
+                MetricSnapshot.workspace_id == workspace_id, MetricSnapshot.provider == platform
+            )
+        )
+        if not metrics:
+            state = NOT_IMPLEMENTED_STATE
+        elif not connected:
+            state = NO_CONNECTED_ACCOUNT_STATE
+        elif latest is None:
+            state = NOT_COLLECTED_STATE
+        else:
+            state = COLLECTED_STATE
+        rows.append(
+            {
+                "platform": platform,
+                "state": state,
+                "metrics": [m.name for m in metrics],
+                "connected_accounts": int(connected or 0),
+                "latest_collected_at": latest.isoformat() if latest is not None else None,
+            }
+        )
+    return rows

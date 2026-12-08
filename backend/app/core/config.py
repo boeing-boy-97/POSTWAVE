@@ -88,6 +88,10 @@ class Settings(BaseSettings):
     x_client_secret: str = ""
     x_redirect_uri: str = ""
 
+    # Usage limits, set by the owner. A JSON object, for example {"posts_per_month": 500, "connected_accounts": 10,
+    # "uploads_per_month": 200}. Empty means no limit. No plan is hardcoded. Invalid values stop startup.
+    usage_limits: str = ""
+
     # Optional Google sign-in (OpenID Connect, server-side). Without both values the "Continue with
     # Google" option is hidden. Redirect URI to register in Google Cloud:
     #   <PUBLIC_API_URL>/api/auth/google/callback
@@ -193,6 +197,16 @@ class Settings(BaseSettings):
     def _x_pair(self) -> Settings:
         if bool(self.x_client_id) != bool(self.x_client_secret):
             raise ValueError("X_CLIENT_ID and X_CLIENT_SECRET must be set together.")
+        return self
+
+    @model_validator(mode="after")
+    def _usage_limits_valid(self) -> Settings:
+        from app.domain.usage import parse_usage_limits
+
+        try:
+            parse_usage_limits(self.usage_limits)
+        except ValueError as exc:
+            raise ValueError(str(exc)) from exc
         return self
 
     @model_validator(mode="after")
