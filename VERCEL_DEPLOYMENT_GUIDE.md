@@ -92,7 +92,7 @@ worker (`setInterval` poller) or a persistent local SQLite file. So:
    already defines them. If you previously set a custom **Output Directory** in
    the dashboard, clear it (it overrides `vercel.json`).
 5. Set the backend URL in `vercel.json` → `rewrites[0].destination` to your
-   real backend (e.g. `https://postwave-ai-backend.onrender.com/api/$1`).
+   real backend (e.g. `https://post-ai-kuip.onrender.com/api/$1`).
 6. Click **Deploy**. It builds the frontend and serves the SPA.
 
 ### Option B — Vercel Root Directory = `frontend` (idiomatic monorepo)

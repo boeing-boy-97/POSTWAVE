@@ -6,7 +6,7 @@ Use this when sign-in fails in production. Work top to bottom and stop at the fi
 
 - Project root directory is `frontend`. Vercel reads `frontend/vercel.json`, which sets the build to
   `npm install` / `npm run build` / `dist`. It also rewrites `/api/(.*)` to
-  `https://postwave-ai-backend.onrender.com/api/$1` and serves `index.html` for other routes.
+  `https://post-ai-kuip.onrender.com/api/$1` and serves `index.html` for other routes.
 - The root `vercel.json` has the same rewrite. It is used only if the root directory is ever changed to `/`.
 - Production deployment `dpl_AwQrzFxhAaTzFtftiZRj9Xs6WTe9` is READY and built from commit `bec16b5`.
 
@@ -21,7 +21,7 @@ Use this when sign-in fails in production. Work top to bottom and stop at the fi
 
 ## Step 2: Render service (`postwave-ai-backend`)
 
-1. The service URL is exactly `https://postwave-ai-backend.onrender.com`. If Render added a suffix,
+1. The backend service URL is `https://post-ai-kuip.onrender.com` (confirmed by the owner, 2026-12-08). If it changes,
    update the `/api/(.*)` destination in both `frontend/vercel.json` and `vercel.json`.
 2. The service is connected to `boeing-boy-97/post-ai`, branch `main`, runtime Docker, Dockerfile `./Dockerfile`.
 3. The latest deploy is commit `bec16b5` or later. Redeploy if it is older.
