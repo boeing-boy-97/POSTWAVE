@@ -9,7 +9,7 @@
   "rewrites": [
     {
       "source": "/api/(.*)",
-      "destination": "https://postwave-ai-backend.onrender.com/api/$1"
+      "destination": "https://post-ai-kuip.onrender.com/api/$1"
     },
     {
       "source": "/((?!assets/).*)",
