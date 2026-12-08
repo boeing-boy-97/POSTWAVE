@@ -20,6 +20,8 @@ os.environ["ENCRYPTION_ACTIVE_KEY_ID"] = "k1"
 os.environ["FRONTEND_URL"] = "http://localhost:5173"
 os.environ["PUBLIC_API_URL"] = "http://localhost:8000"
 os.environ["APP_ENV"] = "test"
+# Rate limits would block the many sign-in calls in these tests. test_rate_limit.py enables them.
+os.environ["RATE_LIMIT_ENABLED"] = "false"
 
 from collections.abc import Iterator  # noqa: E402
 from pathlib import Path  # noqa: E402

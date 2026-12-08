@@ -18,6 +18,8 @@ from app.api.routes import router as api_router
 from app.core.config import get_settings
 from app.core.errors import NotFound, register_error_handlers
 from app.database.session import get_engine
+from app.security.headers import install_security_headers
+from app.security.rate_limit import FixedWindowLimiter, install_rate_limit
 
 
 def create_app() -> FastAPI:
@@ -41,6 +43,10 @@ def create_app() -> FastAPI:
         allow_headers=["Authorization", "Content-Type"],
     )
     register_error_handlers(app)
+    # Installed before routers so every API response, including errors, carries the headers.
+    install_security_headers(app, hsts=settings.app_env == "production")
+    if settings.rate_limit_enabled:
+        install_rate_limit(app, FixedWindowLimiter())
     app.include_router(api_router)
     app.include_router(library_router)
     app.include_router(oauth_router)

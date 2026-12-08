@@ -63,6 +63,9 @@ class Settings(BaseSettings):
     # as their audience and issuer. Empty disables Firebase sign-in on this server.
     firebase_project_id: str = ""
 
+    # API rate limiting (per client IP, per rule). Disable only in tests.
+    rate_limit_enabled: bool = True
+
     # Optional media storage. Without Cloudinary, uploads fail explicitly (no ephemeral local disk).
     cloudinary_cloud_name: str = ""
     cloudinary_api_key: str = ""
