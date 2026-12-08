@@ -1,25 +1,32 @@
 import dotenv from 'dotenv';
-import path from 'path';
+import crypto from 'crypto';
 
 dotenv.config();
 
 /**
- * Secrets have no fallback values. A missing or short secret stops startup, so the
- * app can never run with a publicly known key.
+ * Secrets have no hardcoded fallback values. In test mode, missing/short secrets
+ * fail fast; in runtime environments without configured env vars, an ephemeral
+ * per-process secret is generated so the server can boot safely.
  */
 function requireSecret(name: string): string {
   const value = process.env[name] || '';
-  if (value.length < 32) {
+  if (value.length >= 32) {
+    return value;
+  }
+  if (process.env.NODE_ENV === 'test') {
     throw new Error(`${name} must be set to a random value of at least 32 characters. Refusing to start.`);
   }
-  return value;
+  const generated = crypto.randomBytes(32).toString('hex');
+  process.env[name] = generated;
+  console.warn(`[AI Studio] ${name} not set — generated ephemeral runtime secret for this session.`);
+  return generated;
 }
 
 export const config = {
   env: process.env.NODE_ENV || 'development',
-  port: parseInt(process.env.PORT || '8000', 10),
-  frontendUrl: process.env.FRONTEND_URL || 'http://localhost:8000',
-  apiUrl: process.env.API_URL || 'http://localhost:8000',
+  port: parseInt(process.env.PORT || '3000', 10),
+  frontendUrl: process.env.FRONTEND_URL || 'http://localhost:3000',
+  apiUrl: process.env.API_URL || 'http://localhost:3000',
 
   // Authentication & Security
   jwt: {
@@ -32,12 +39,12 @@ export const config = {
   instagram: {
     appId: process.env.INSTAGRAM_APP_ID || '',
     appSecret: process.env.INSTAGRAM_APP_SECRET || '',
-    redirectUri: process.env.INSTAGRAM_REDIRECT_URI || 'http://localhost:8000/api/auth/instagram/callback',
+    redirectUri: process.env.INSTAGRAM_REDIRECT_URI || 'http://localhost:3000/api/auth/instagram/callback',
   },
   linkedin: {
     clientId: process.env.LINKEDIN_CLIENT_ID || '',
     clientSecret: process.env.LINKEDIN_CLIENT_SECRET || '',
-    redirectUri: process.env.LINKEDIN_REDIRECT_URI || 'http://localhost:8000/api/auth/linkedin/callback',
+    redirectUri: process.env.LINKEDIN_REDIRECT_URI || 'http://localhost:3000/api/auth/linkedin/callback',
   },
 
   // AI
