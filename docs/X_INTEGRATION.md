@@ -38,5 +38,5 @@ been made. Billing has not been tested. Live verification is pending a funded de
 - A brand-new app may fail the first publish with "client-not-enrolled" until it is enrolled in a funded project.
 
 ## Tests
-`backend/tests/test_x.py`: 22 mock tests using `httpx.MockTransport`. They are labelled as mock. One of them runs a
+`backend/tests/test_x.py`: 20 mock tests using `httpx.MockTransport`. They are labelled as mock. One of them runs a
 scheduled X post through the real publishing worker with mocked HTTP.
