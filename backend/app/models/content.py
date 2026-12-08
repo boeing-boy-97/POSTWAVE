@@ -55,6 +55,8 @@ class ContentVersion(Base):
     # Optional single public media item. Instagram requires one; other platforms reject media for now.
     media_url: Mapped[str | None] = mapped_column(Text, nullable=True)
     media_type: Mapped[str | None] = mapped_column(String(16), nullable=True)
+    # JSON object of platform -> caption. Null means every destination receives `body`.
+    platform_bodies: Mapped[str | None] = mapped_column(Text, nullable=True)
     created_by_id: Mapped[str | None] = mapped_column(
         String(36), ForeignKey("users.id", ondelete="SET NULL"), nullable=True
     )

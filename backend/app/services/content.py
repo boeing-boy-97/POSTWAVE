@@ -12,7 +12,13 @@ from sqlalchemy.orm import Session
 from app.core.errors import Conflict, NotFound, Unprocessable
 from app.core.time import utcnow
 from app.domain.enums import AccountStatus, ApprovalDecision, PostStatus, Role
-from app.domain.platform_rules import media_type_for_url, validate_for_platform
+from app.domain.platform_rules import (
+    PLATFORM_LABELS,
+    body_for_platform,
+    clean_platform_bodies,
+    media_type_for_url,
+    validate_for_platform,
+)
 from app.domain.post_state import EDITABLE, apply_transition
 from app.models import ApprovalRequest, ContentPost, ContentVersion, SocialAccount
 from app.models.base import new_id
@@ -42,8 +48,13 @@ def _validate_targets(
     account_ids: list[str],
     body: str,
     media_type: str | None,
+    platform_bodies: dict[str, str] | None = None,
 ) -> list[str]:
-    """Targets must be accounts the caller owns. Other members' accounts look like missing accounts."""
+    """Targets must be accounts the caller owns. Other members' accounts look like missing accounts.
+
+    Each destination is validated with the text it will receive. Errors name the platform, so the caller can
+    see the result for every destination, not one shared message.
+    """
     unique = sorted(set(account_ids))
     if not unique:
         raise Unprocessable("Select at least one connected account.", code="NO_TARGETS")
@@ -67,15 +78,39 @@ def _validate_targets(
                 f"Account {account.handle or account.display_name} is not connected.",
                 code="ACCOUNT_NOT_CONNECTED",
             )
-        validate_for_platform(account.platform, body, media_type)
+    selected_platforms = {a.platform for a in accounts}
+    for platform in platform_bodies or {}:
+        if platform not in selected_platforms:
+            raise Unprocessable(
+                f"{PLATFORM_LABELS.get(platform, platform)} has a caption but no selected account on it.",
+                code="PLATFORM_BODY_NOT_SELECTED",
+            )
+    for account in accounts:
+        text = body_for_platform(body, platform_bodies, account.platform)
+        label = PLATFORM_LABELS.get(account.platform, account.platform)
+        try:
+            validate_for_platform(account.platform, text, media_type)
+        except Unprocessable as exc:
+            raise Unprocessable(
+                f"{label}: {exc.message}",
+                code=exc.code,
+                details={"platform": account.platform, "account_id": account.id},
+            ) from exc
     return unique
 
 
-def content_hash(body: str, account_ids: list[str], media_url: str | None = None) -> str:
-    # Media is part of the hash only when present, so text-only versions keep their existing hashes.
+def content_hash(
+    body: str,
+    account_ids: list[str],
+    media_url: str | None = None,
+    platform_bodies: dict[str, str] | None = None,
+) -> str:
+    # Media and per-platform captions are part of the hash only when present, so existing hashes are unchanged.
     fields: dict[str, object] = {"body": body, "targets": account_ids}
     if media_url is not None:
         fields["media"] = media_url
+    if platform_bodies:
+        fields["platform_bodies"] = platform_bodies
     payload = json.dumps(fields, sort_keys=True, separators=(",", ":"))
     return hashlib.sha256(payload.encode("utf-8")).hexdigest()
 
@@ -87,6 +122,7 @@ def _add_version(
     account_ids: list[str],
     user_id: str | None,
     media: tuple[str, str] | None = None,
+    platform_bodies: dict[str, str] | None = None,
 ) -> ContentVersion:
     post.latest_version_number += 1
     media_url, media_type = media if media else (None, None)
@@ -96,7 +132,8 @@ def _add_version(
         version_number=post.latest_version_number,
         body=body,
         target_account_ids=json.dumps(account_ids),
-        content_hash=content_hash(body, account_ids, media_url),
+        content_hash=content_hash(body, account_ids, media_url, platform_bodies),
+        platform_bodies=json.dumps(platform_bodies, sort_keys=True) if platform_bodies else None,
         media_url=media_url,
         media_type=media_type,
         created_by_id=user_id,
@@ -145,9 +182,11 @@ def create_post(
     account_ids: list[str],
     timezone: str,
     media_url: str | None = None,
+    platform_bodies: dict[str, str] | None = None,
 ) -> ContentPost:
     require_member(db, user_id, workspace_id, Role.WRITERS)
     body = _validate_body(body)
+    captions = clean_platform_bodies(platform_bodies)
     media = _media_for(media_url)
     media_library.require_allowed_media(
         db, user_id=user_id, workspace_id=workspace_id, media_url=media[0] if media else None
@@ -159,6 +198,7 @@ def create_post(
         account_ids=account_ids,
         body=body,
         media_type=media[1] if media else None,
+        platform_bodies=captions,
     )
 
     post = ContentPost(
@@ -171,7 +211,7 @@ def create_post(
     )
     db.add(post)
     db.flush()
-    _add_version(db, post, body, targets, user_id, media)
+    _add_version(db, post, body, targets, user_id, media, captions)
     record(
         db,
         workspace_id=workspace_id,
@@ -195,6 +235,7 @@ def edit_post(
     account_ids: list[str],
     now: datetime | None = None,
     media_url: str | None = None,
+    platform_bodies: dict[str, str] | None = None,
 ) -> ContentPost:
     """Create a new version. Any non-draft post returns to DRAFT and its approval is invalidated."""
     now = now or utcnow()
@@ -211,6 +252,7 @@ def edit_post(
             details={"status": post.status},
         )
     body = _validate_body(body)
+    captions = clean_platform_bodies(platform_bodies)
     media = _media_for(media_url)
     targets = _validate_targets(
         db,
@@ -219,6 +261,7 @@ def edit_post(
         account_ids=account_ids,
         body=body,
         media_type=media[1] if media else None,
+        platform_bodies=captions,
     )
 
     invalidated_approval = post.status != PostStatus.DRAFT
@@ -236,7 +279,7 @@ def edit_post(
     else:
         cancelled = 0
 
-    version = _add_version(db, post, body, targets, user_id, media)
+    version = _add_version(db, post, body, targets, user_id, media, captions)
     record(
         db,
         workspace_id=workspace_id,
