@@ -91,3 +91,32 @@ class FakeConnector(Connector):
         if self.lookup_error is not None:
             raise self.lookup_error
         return self.lookup_result
+
+
+def owned_media(db, *, user_id: str, workspace_id: str, url: str = "https://cdn.example.com/photo.jpg") -> str:
+    """Test fixture (mock). Inserts a media-library row owned by `user_id`, without contacting Cloudinary.
+
+    Returns the asset id. Each call uses a unique public id, so several assets can share a workspace.
+    """
+    from datetime import UTC, datetime
+    from uuid import uuid4
+
+    from app.models import MediaAsset
+    from app.models.base import new_id
+
+    asset_id = new_id()
+    db.add(
+        MediaAsset(
+            id=asset_id,
+            workspace_id=workspace_id,
+            owner_user_id=user_id,
+            public_id=f"test/{uuid4().hex}",
+            resource_type="video" if url.endswith((".mp4", ".mov")) else "image",
+            url=url,
+            content_type="video/mp4" if url.endswith((".mp4", ".mov")) else "image/jpeg",
+            bytes=1024,
+            created_at=datetime.now(UTC),
+        )
+    )
+    db.commit()
+    return asset_id
