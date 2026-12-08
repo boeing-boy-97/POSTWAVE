@@ -50,6 +50,7 @@ from app.services import accounts as accounts_svc
 from app.services import analytics as analytics_svc
 from app.services import approvals, auth, content, publishing_jobs, scheduling
 from app.services import notifications as notifications_svc
+from app.services import usage as usage_svc
 from app.services.workspaces import create_workspace, require_member
 
 router = APIRouter(prefix="/api")
@@ -403,6 +404,18 @@ def list_metric_snapshots(
         db, user_id=user.id, workspace_id=workspace_id, account_id=account_id, metric=metric, limit=limit
     )
     return [MetricSnapshotOut.model_validate(r) for r in rows]
+
+
+@router.get("/workspaces/{workspace_id}/usage")
+def get_usage(workspace_id: str, user: User = CurrentUser, db: Session = DbSession) -> dict[str, object]:
+    return usage_svc.usage_view(db, user_id=user.id, workspace_id=workspace_id)
+
+
+@router.get("/workspaces/{workspace_id}/analytics/status")
+def get_analytics_status(
+    workspace_id: str, user: User = CurrentUser, db: Session = DbSession
+) -> list[dict[str, object]]:
+    return analytics_svc.analytics_status(db, user_id=user.id, workspace_id=workspace_id)
 
 
 @router.get("/workspaces/{workspace_id}/notifications", response_model=list[NotificationOut])

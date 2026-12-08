@@ -20,9 +20,10 @@ from app.domain.platform_rules import (
     validate_for_platform,
 )
 from app.domain.post_state import EDITABLE, apply_transition
+from app.domain.usage import POSTS_PER_MONTH
 from app.models import ApprovalRequest, ContentPost, ContentVersion, SocialAccount
 from app.models.base import new_id
-from app.services import media_library
+from app.services import media_library, usage
 from app.services.audit import record
 from app.services.publishing_jobs import cancel_active_jobs
 from app.services.workspaces import get_post, require_member
@@ -185,6 +186,7 @@ def create_post(
     platform_bodies: dict[str, str] | None = None,
 ) -> ContentPost:
     require_member(db, user_id, workspace_id, Role.WRITERS)
+    usage.enforce(db, workspace_id=workspace_id, metric=POSTS_PER_MONTH)
     body = _validate_body(body)
     captions = clean_platform_bodies(platform_bodies)
     media = _media_for(media_url)

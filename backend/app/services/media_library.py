@@ -20,10 +20,12 @@ from app.core.config import get_settings
 from app.core.errors import AppError, Conflict, NotFound
 from app.core.time import utcnow
 from app.domain.enums import PostStatus, Role
+from app.domain.usage import UPLOADS_PER_MONTH
 from app.models import ContentPost, ContentVersion
 from app.models.base import new_id
 from app.models.media import MediaAsset
 from app.services import media as media_service
+from app.services import usage
 from app.services.workspaces import require_member
 
 # Posts in these states may still publish, so their media must stay available.
@@ -70,6 +72,7 @@ def record_upload(
     now: datetime | None = None,
 ) -> MediaAsset:
     require_member(db, user_id, workspace_id, Role.WRITERS)
+    usage.enforce(db, workspace_id=workspace_id, metric=UPLOADS_PER_MONTH)
     resource_type = "video" if content_type.startswith("video/") else "image"
     if stored.get("resourceType") in ("image", "video"):
         resource_type = str(stored["resourceType"])
