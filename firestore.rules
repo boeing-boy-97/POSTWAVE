@@ -1,0 +1,258 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Hardened Global Primitives
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isVerifiedOwner(userId) {
+      return isVerifiedUser() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isBoundedString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isValidStringList(listVal, maxItems) {
+      return listVal is list && listVal.size() <= maxItems && (listVal.size() == 0 || listVal[0] is string);
+    }
+
+    // Entity Validation Blueprints
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['uid', 'email', 'displayName', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'displayName', 'photoURL', 'brandVoice', 'provider', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.uid == userId
+        && data.uid == request.auth.uid
+        && isBoundedString(data.email, 3, 254)
+        && isBoundedString(data.displayName, 1, 120)
+        && (!('photoURL' in data) || isBoundedString(data.photoURL, 0, 1000))
+        && (!('brandVoice' in data) || isBoundedString(data.brandVoice, 0, 2000))
+        && (!('provider' in data) || (data.provider in ['google.com', 'password'] && isBoundedString(data.provider, 1, 32)))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPostRecord(data, userId, postId) {
+      return data.keys().hasAll(['id', 'userId', 'content', 'mediaType', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'userId', 'content', 'mediaType', 'mediaUrls', 'targetPlatforms', 'status', 'scheduledAt', 'timezone', 'createdAt', 'updatedAt'])
+        && isValidId(data.id)
+        && data.id == postId
+        && isValidId(data.userId)
+        && data.userId == userId
+        && data.userId == request.auth.uid
+        && isBoundedString(data.content, 1, 10000)
+        && data.mediaType in ['image', 'video', 'carousel', 'text']
+        && isBoundedString(data.mediaType, 1, 32)
+        && (!('mediaUrls' in data) || isValidStringList(data.mediaUrls, 10))
+        && (!('targetPlatforms' in data) || isValidStringList(data.targetPlatforms, 12))
+        && data.status in ['DRAFT', 'SCHEDULED', 'PUBLISHING', 'PUBLISHED', 'PARTIALLY_PUBLISHED', 'FAILED', 'CANCELLED']
+        && isBoundedString(data.status, 1, 32)
+        && (!('scheduledAt' in data) || isBoundedString(data.scheduledAt, 0, 64))
+        && (!('timezone' in data) || isBoundedString(data.timezone, 0, 64))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidTemplateRecord(data, userId, templateId) {
+      return data.keys().hasAll(['id', 'userId', 'title', 'content', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'userId', 'title', 'content', 'platforms', 'createdAt', 'updatedAt'])
+        && isValidId(data.id)
+        && data.id == templateId
+        && isValidId(data.userId)
+        && data.userId == userId
+        && data.userId == request.auth.uid
+        && isBoundedString(data.title, 1, 200)
+        && isBoundedString(data.content, 1, 10000)
+        && (!('platforms' in data) || isValidStringList(data.platforms, 12))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidBrandDocRecord(data, userId, docId) {
+      return data.keys().hasAll(['id', 'userId', 'title', 'docType', 'content', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'userId', 'title', 'docType', 'content', 'summary', 'tags', 'createdAt', 'updatedAt'])
+        && isValidId(data.id)
+        && data.id == docId
+        && isValidId(data.userId)
+        && data.userId == userId
+        && data.userId == request.auth.uid
+        && isBoundedString(data.title, 1, 200)
+        && data.docType in ['GUIDELINE', 'PRODUCT_SPEC', 'FAQ', 'WEBSITE', 'TOP_POST']
+        && isBoundedString(data.docType, 1, 32)
+        && isBoundedString(data.content, 1, 20000)
+        && (!('summary' in data) || isBoundedString(data.summary, 0, 500))
+        && (!('tags' in data) || isValidStringList(data.tags, 10))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCampaignRecord(data, userId, campaignId) {
+      return data.keys().hasAll(['id', 'userId', 'name', 'objective', 'durationDays', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'userId', 'name', 'objective', 'durationDays', 'targetPlatforms', 'status', 'createdAt', 'updatedAt'])
+        && isValidId(data.id)
+        && data.id == campaignId
+        && isValidId(data.userId)
+        && data.userId == userId
+        && data.userId == request.auth.uid
+        && isBoundedString(data.name, 1, 200)
+        && isBoundedString(data.objective, 1, 1000)
+        && data.durationDays is int
+        && data.durationDays >= 1 && data.durationDays <= 30
+        && (!('targetPlatforms' in data) || isValidStringList(data.targetPlatforms, 12))
+        && data.status in ['DRAFT', 'ACTIVE', 'COMPLETED']
+        && isBoundedString(data.status, 1, 32)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // Users Collection (PII isolated: owner-only get, no cross-user list)
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+      allow create: if isValidId(userId)
+        && isVerifiedOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(userId)
+        && isVerifiedOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoURL', 'email', 'provider', 'updatedAt']) ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['brandVoice', 'updatedAt'])
+        );
+      allow delete: if isValidId(userId) && isVerifiedOwner(userId);
+
+      // User Posts Subcollection
+      match /posts/{postId} {
+        allow get: if isValidId(userId) && isValidId(postId) && isOwner(userId);
+        allow list: if isOwner(userId) && existing().userId == request.auth.uid;
+        allow create: if isValidId(userId)
+          && isValidId(postId)
+          && isVerifiedOwner(userId)
+          && isValidPostRecord(incoming(), userId, postId)
+          && exists(/databases/$(database)/documents/users/$(userId))
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(userId)
+          && isValidId(postId)
+          && isVerifiedOwner(userId)
+          && isValidPostRecord(incoming(), userId, postId)
+          && incoming().id == existing().id
+          && incoming().userId == existing().userId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && !(existing().status in ['PUBLISHED', 'CANCELLED'])
+          && (
+            incoming().diff(existing()).affectedKeys().hasOnly(['content', 'mediaType', 'mediaUrls', 'targetPlatforms', 'scheduledAt', 'timezone', 'updatedAt']) ||
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+          );
+        allow delete: if isValidId(userId) && isValidId(postId) && isVerifiedOwner(userId);
+      }
+
+      // User Templates Subcollection
+      match /templates/{templateId} {
+        allow get: if isValidId(userId) && isValidId(templateId) && isOwner(userId);
+        allow list: if isOwner(userId) && existing().userId == request.auth.uid;
+        allow create: if isValidId(userId)
+          && isValidId(templateId)
+          && isVerifiedOwner(userId)
+          && isValidTemplateRecord(incoming(), userId, templateId)
+          && exists(/databases/$(database)/documents/users/$(userId))
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(userId)
+          && isValidId(templateId)
+          && isVerifiedOwner(userId)
+          && isValidTemplateRecord(incoming(), userId, templateId)
+          && incoming().id == existing().id
+          && incoming().userId == existing().userId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'content', 'platforms', 'updatedAt']);
+        allow delete: if isValidId(userId) && isValidId(templateId) && isVerifiedOwner(userId);
+      }
+
+      // User BrandDocs Subcollection
+      match /brandDocs/{docId} {
+        allow get: if isValidId(userId) && isValidId(docId) && isOwner(userId);
+        allow list: if isOwner(userId) && existing().userId == request.auth.uid;
+        allow create: if isValidId(userId)
+          && isValidId(docId)
+          && isVerifiedOwner(userId)
+          && isValidBrandDocRecord(incoming(), userId, docId)
+          && exists(/databases/$(database)/documents/users/$(userId))
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(userId)
+          && isValidId(docId)
+          && isVerifiedOwner(userId)
+          && isValidBrandDocRecord(incoming(), userId, docId)
+          && incoming().id == existing().id
+          && incoming().userId == existing().userId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'docType', 'content', 'summary', 'tags', 'updatedAt']);
+        allow delete: if isValidId(userId) && isValidId(docId) && isVerifiedOwner(userId);
+      }
+
+      // User Campaigns Subcollection
+      match /campaigns/{campaignId} {
+        allow get: if isValidId(userId) && isValidId(campaignId) && isOwner(userId);
+        allow list: if isOwner(userId) && existing().userId == request.auth.uid;
+        allow create: if isValidId(userId)
+          && isValidId(campaignId)
+          && isVerifiedOwner(userId)
+          && isValidCampaignRecord(incoming(), userId, campaignId)
+          && exists(/databases/$(database)/documents/users/$(userId))
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(userId)
+          && isValidId(campaignId)
+          && isVerifiedOwner(userId)
+          && isValidCampaignRecord(incoming(), userId, campaignId)
+          && incoming().id == existing().id
+          && incoming().userId == existing().userId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && existing().status != 'COMPLETED'
+          && (
+            incoming().diff(existing()).affectedKeys().hasOnly(['name', 'objective', 'durationDays', 'targetPlatforms', 'updatedAt']) ||
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+          );
+        allow delete: if isValidId(userId) && isValidId(campaignId) && isVerifiedOwner(userId);
+      }
+    }
+  }
+}

@@ -10,6 +10,7 @@ import { validateRequest } from '../../middleware/validateRequest';
 import { authLimiter } from '../../middleware/rateLimiter';
 import { toUserDTO } from '../../dto';
 import { logger } from '../../utils/logger';
+import { verifyFirebaseIdToken } from '../../config/firebaseAdmin';
 
 const router = Router();
 
@@ -30,6 +31,12 @@ const signinSchema = z.object({
   }),
 });
 
+const firebaseAuthSchema = z.object({
+  body: z.object({
+    idToken: z.string().min(1, 'Firebase ID token is required'),
+  }),
+});
+
 const forgotPasswordSchema = z.object({
   body: z.object({
     email: z.string().email('Please enter a valid email address'),
@@ -41,6 +48,72 @@ const resetPasswordSchema = z.object({
     token: z.string().min(1, 'Reset token is required'),
     newPassword: z.string().min(6, 'New password must be at least 6 characters'),
   }),
+});
+
+// POST /api/auth/firebase - Exchange a verified Firebase ID token (Google Sign-In) for a workspace session
+router.post('/firebase', authLimiter, validateRequest(firebaseAuthSchema), async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const { idToken } = req.body;
+    const decoded = await verifyFirebaseIdToken(idToken);
+
+    if (!decoded.email || decoded.email_verified !== true) {
+      return res.status(403).json({
+        success: false,
+        error: 'A verified Google account email is required to sign in.',
+        code: 'EMAIL_NOT_VERIFIED',
+      });
+    }
+
+    const normalizedEmail = decoded.email.toLowerCase().trim();
+    const displayName = (decoded.name && String(decoded.name).trim()) || normalizedEmail.split('@')[0];
+    const avatarUrl = decoded.picture || null;
+
+    let user = await prisma.user.findUnique({
+      where: { email: normalizedEmail },
+    });
+
+    if (!user) {
+      user = await prisma.user.create({
+        data: {
+          id: decoded.uid,
+          email: normalizedEmail,
+          name: displayName,
+          avatarUrl,
+          passwordHash: '',
+        },
+      });
+      logger.info('New user registered via Google/Firebase Auth: %s (UID: %s)', user.email, user.id);
+    } else if ((!user.avatarUrl && avatarUrl) || (displayName && user.name !== displayName && !user.passwordHash)) {
+      user = await prisma.user.update({
+        where: { id: user.id },
+        data: {
+          name: displayName || user.name,
+          avatarUrl: avatarUrl || user.avatarUrl,
+        },
+      });
+    }
+
+    const token = jwt.sign(
+      { userId: user.id, email: user.email },
+      config.jwt.secret,
+      { expiresIn: config.jwt.expiresIn as any }
+    );
+
+    logger.info('User authenticated via Firebase Google Sign-In: %s (ID: %s)', user.email, user.id);
+
+    res.json({
+      success: true,
+      token,
+      user: toUserDTO(user),
+    });
+  } catch (error: any) {
+    logger.warn('Firebase token verification failed: %s', error.message);
+    return res.status(401).json({
+      success: false,
+      error: 'Could not verify Google authentication session. Please try again.',
+      code: 'FIREBASE_AUTH_INVALID',
+    });
+  }
 });
 
 // POST /api/auth/signup
@@ -105,6 +178,14 @@ router.post('/signin', authLimiter, validateRequest(signinSchema), async (req: R
         success: false,
         error: 'Incorrect email or password.',
         code: 'INVALID_CREDENTIALS',
+      });
+    }
+
+    if (!user.passwordHash) {
+      return res.status(401).json({
+        success: false,
+        error: 'This account uses Google Sign-In. Please click "Continue with Google" below.',
+        code: 'GOOGLE_SIGNIN_REQUIRED',
       });
     }
 

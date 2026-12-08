@@ -1,6 +1,7 @@
 import express, { Request, Response, NextFunction } from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
+import fs from 'fs';
 import path from 'path';
 import { config } from './config';
 import { apiLimiter } from './middleware/rateLimiter';
@@ -24,10 +25,13 @@ const app = express();
 app.use(helmet({
   contentSecurityPolicy: false,
   crossOriginEmbedderPolicy: false,
+  crossOriginOpenerPolicy: { policy: 'same-origin-allow-popups' },
+  frameguard: false,
 }));
 
 app.use(cors({
-  origin: config.frontendUrl,
+  origin: true,
+  credentials: true,
   methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
   allowedHeaders: ['Content-Type', 'Authorization'],
 }));
@@ -62,14 +66,24 @@ app.use('/api/campaigns', campaignsRouter);
 queueService.startWorker();
 
 // Static asset hosting for frontend build and user uploaded media
+const frontendDistDir = path.resolve(__dirname, '..', '..', 'frontend', 'dist');
 const publicDir = path.join(__dirname, '..', 'public');
+if (fs.existsSync(frontendDistDir)) {
+  app.use(express.static(frontendDistDir));
+}
 app.use(express.static(publicDir));
 
 // Fallback SPA routing
 app.use((req: Request, res: Response, next: NextFunction) => {
   if (req.method === 'GET' && !req.path.startsWith('/api') && req.path !== '/health') {
-    const indexPath = path.join(publicDir, 'index.html');
-    return res.sendFile(indexPath);
+    const distIndex = path.join(frontendDistDir, 'index.html');
+    if (fs.existsSync(distIndex)) {
+      return res.sendFile(distIndex);
+    }
+    const publicIndex = path.join(publicDir, 'index.html');
+    if (fs.existsSync(publicIndex)) {
+      return res.sendFile(publicIndex);
+    }
   }
   next();
 });

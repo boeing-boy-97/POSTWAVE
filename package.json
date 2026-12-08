@@ -1,0 +1,33 @@
+{
+  "name": "postwave-ai-social-scheduler",
+  "version": "1.0.0",
+  "private": true,
+  "workspaces": [
+    "backend",
+    "frontend"
+  ],
+  "scripts": {
+    "dev": "npm run build:frontend && tsx backend/src/index.ts",
+    "build": "npm run build:frontend && npm run build:backend",
+    "build:frontend": "npm --workspace=frontend run build",
+    "build:backend": "npm --workspace=backend run build",
+    "start": "node backend/dist/index.js",
+    "lint": "./backend/node_modules/.bin/tsc --noEmit -p frontend/tsconfig.json && ./backend/node_modules/.bin/tsc --noEmit -p backend/tsconfig.json"
+  },
+  "devDependencies": {
+    "tsx": "^4.19.2"
+  },
+  "allowScripts": {
+    "@prisma/client": true,
+    "@prisma/engines": true,
+    "prisma": true,
+    "esbuild": true,
+    "fsevents": true
+  },
+  "dependencies": {
+    "@firebase/eslint-plugin-security-rules": "^0.0.2",
+    "eslint": "^10.16.0",
+    "firebase": "^13.4.0",
+    "firebase-admin": "^14.5.1"
+  }
+}

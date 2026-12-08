@@ -122,6 +122,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
             <img
               src={user?.avatarUrl || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150&auto=format&fit=crop&q=80'}
               alt={user?.name || 'User'}
+              referrerPolicy="no-referrer"
               className="w-7 h-7 rounded-md object-cover border border-slate-200 shrink-0"
             />
             <div className="overflow-hidden text-left">

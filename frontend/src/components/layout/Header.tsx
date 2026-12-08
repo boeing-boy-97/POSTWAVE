@@ -96,6 +96,7 @@ export const Header: React.FC<HeaderProps> = ({
             <img
               src={user?.avatarUrl || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150&auto=format&fit=crop&q=80'}
               alt={user?.name || 'User'}
+              referrerPolicy="no-referrer"
               className="w-7 h-7 rounded-md object-cover border border-slate-200"
             />
             <span className="hidden md:inline text-xs font-semibold text-slate-800">{user?.name || 'Alex Vance'}</span>
