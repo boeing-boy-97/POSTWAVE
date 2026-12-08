@@ -59,6 +59,10 @@ class Settings(BaseSettings):
     google_client_id: str = ""
     google_client_secret: str = ""
 
+    # Firebase Authentication project id (public, not a secret). Firebase ID tokens must carry this
+    # as their audience and issuer. Empty disables Firebase sign-in on this server.
+    firebase_project_id: str = ""
+
     # Optional media storage. Without Cloudinary, uploads fail explicitly (no ephemeral local disk).
     cloudinary_cloud_name: str = ""
     cloudinary_api_key: str = ""

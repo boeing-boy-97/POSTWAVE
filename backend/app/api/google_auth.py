@@ -15,6 +15,7 @@ from sqlalchemy.orm import Session
 from app.api.deps import AuthDbSession
 from app.core.config import get_settings
 from app.core.errors import AppError
+from app.security import firebase as firebase_security
 from app.services import google_auth
 
 router = APIRouter(prefix="/api/auth")
@@ -27,7 +28,7 @@ def _frontend(path: str) -> str:
 @router.get("/providers")
 def providers() -> dict[str, bool]:
     """Which sign-in options are available. Contains no secrets, only booleans."""
-    return {"password": True, "google": google_auth.is_configured()}
+    return {"password": True, "google": google_auth.is_configured(), "firebase": firebase_security.is_configured()}
 
 
 @router.get("/google/start")

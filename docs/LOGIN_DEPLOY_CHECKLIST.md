@@ -42,6 +42,17 @@ Use this when sign-in fails in production. Work top to bottom and stop at the fi
 
 Optional: `OPENAI_API_KEY`, `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` (set together), `META_APP_ID` and `META_APP_SECRET`.
 
+## Firebase sign-in setup (web login)
+
+Firebase Authentication is the only web sign-in. The FastAPI password routes remain on the server but the site no longer uses them.
+
+1. Firebase console, project `gen-lang-client-0791330230`: **Authentication > Sign-in method**. Enable **Email/Password** and **Google**.
+2. **Authentication > Settings > Authorized domains**: add `postewave.vercel.app` and `localhost`. Without this, sign-in fails with "not authorized for sign-in".
+3. Render: set `FIREBASE_PROJECT_ID=gen-lang-client-0791330230` (already in `render.yaml`). Without it the server returns `FIREBASE_NOT_CONFIGURED`.
+4. Email verification: a new account must click the verification link before it can sign in. An unverified email is never linked to an account.
+5. Existing password accounts keep their workspace. The user signs up with the same email in Firebase and verifies it, and the server links the account by that email.
+6. The web API key is public by design. Restrict it to your domains in Google Cloud Console (APIs & Services > Credentials) if you want to limit abuse.
+
 ## Step 4: Full login test with a real account
 
     TEST_EMAIL=you@example.com TEST_PASSWORD='...' scripts/smoke_auth.sh https://postewave.vercel.app
