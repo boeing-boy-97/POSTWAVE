@@ -229,7 +229,7 @@ export const BrandMemoryView: React.FC = () => {
                 </div>
 
                 <div className="pt-2 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-400">
-                  <span>Indexed {new Date(doc.createdAt).toLocaleDateString()}</span>
+                  <span>Added {new Date(doc.createdAt).toLocaleDateString()}</span>
                   <span className="text-emerald-600 font-semibold flex items-center gap-1">
                     <CheckCircle2 className="w-3 h-3" /> RAG Ready
                   </span>

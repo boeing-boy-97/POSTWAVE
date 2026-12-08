@@ -129,7 +129,13 @@ export const AnalyticsDashboard: React.FC = () => {
             </div>
           </div>
 
-          {/* Bar Chart Visualization */}
+          {/* Bar Chart Visualization. Shown only when provider metrics exist. */}
+          {!metricsOn && (
+            <div className="h-44 flex items-center justify-center text-center text-xs text-slate-500 px-6">
+              No provider analytics collected yet. Charts appear after published posts have metrics from the platform (Stage 3).
+            </div>
+          )}
+          {metricsOn && (
           <div className="pt-2 flex items-end justify-between gap-3 h-44 border-b border-slate-100 pb-2">
             {analytics?.weeklyTrend?.map((item: any, idx: number) => {
               const maxReach = 20000;
@@ -148,6 +154,7 @@ export const AnalyticsDashboard: React.FC = () => {
               );
             })}
           </div>
+          )}
         </div>
 
         {/* Platform Share Breakdown */}
@@ -163,11 +170,16 @@ export const AnalyticsDashboard: React.FC = () => {
                   <Instagram className="w-3.5 h-3.5" /> Instagram
                 </span>
                 <span className="text-slate-900">
-                  {analytics?.platformBreakdown?.instagram?.reach?.toLocaleString() || 0} Reach
+                  {metricsOn && analytics?.platformBreakdown?.instagram?.reach != null
+                    ? `${analytics.platformBreakdown.instagram.reach.toLocaleString()} Reach`
+                    : 'No data'}
                 </span>
               </div>
               <div className="w-full h-1.5 rounded-full bg-slate-200 overflow-hidden">
-                <div className="h-full bg-pink-600 w-[60%]" />
+                <div
+                  className="h-full bg-pink-600"
+                  style={{ width: metricsOn && analytics?.platformBreakdown?.instagram?.share != null ? `${analytics.platformBreakdown.instagram.share}%` : '0%' }}
+                />
               </div>
             </div>
 
@@ -177,11 +189,16 @@ export const AnalyticsDashboard: React.FC = () => {
                   <Linkedin className="w-3.5 h-3.5" /> LinkedIn
                 </span>
                 <span className="text-slate-900">
-                  {analytics?.platformBreakdown?.linkedin?.reach?.toLocaleString() || 0} Reach
+                  {metricsOn && analytics?.platformBreakdown?.linkedin?.reach != null
+                    ? `${analytics.platformBreakdown.linkedin.reach.toLocaleString()} Reach`
+                    : 'No data'}
                 </span>
               </div>
               <div className="w-full h-1.5 rounded-full bg-slate-200 overflow-hidden">
-                <div className="h-full bg-blue-600 w-[40%]" />
+                <div
+                  className="h-full bg-blue-600"
+                  style={{ width: metricsOn && analytics?.platformBreakdown?.linkedin?.share != null ? `${analytics.platformBreakdown.linkedin.share}%` : '0%' }}
+                />
               </div>
             </div>
           </div>

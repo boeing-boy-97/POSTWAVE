@@ -169,7 +169,16 @@ export const AIComposer: React.FC<AIComposerProps> = ({ onUseContent }) => {
               {/* Primary Output */}
               <div className="bg-white rounded-xl border border-slate-200 shadow-subtle p-5 space-y-3">
                 <div className="flex items-center justify-between">
-                  <Badge variant="indigo">Primary AI Output</Badge>
+                  <div className="flex items-center gap-2">
+                    <Badge variant="indigo">Primary AI Output</Badge>
+                    {result.source === 'ai' ? (
+                      <span className="text-[11px] text-slate-500">AI model output{result.model ? ` (${result.model})` : ''}</span>
+                    ) : (
+                      <span className="text-[11px] text-amber-700">
+                        Template output, not AI{result.fallbackReason === 'NOT_CONFIGURED' ? ' (no AI provider configured)' : ''}
+                      </span>
+                    )}
+                  </div>
 
                   <div className="flex items-center gap-1.5">
                     <Button

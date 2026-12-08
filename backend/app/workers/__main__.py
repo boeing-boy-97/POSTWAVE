@@ -9,7 +9,7 @@ import threading
 import uuid
 
 from app.core.config import get_settings
-from app.database.session import session_factory
+from app.database.session import session_factory, set_rls_system
 from app.publishing.worker import run_once
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
@@ -33,6 +33,7 @@ def main() -> None:
     while not stop.is_set():
         try:
             with factory() as db:
+                set_rls_system(db)  # the worker serves every workspace; it is a trusted server path
                 result = run_once(db, worker_id=worker_id)
             if result["processed"] or result["promoted"]:
                 logger.info("Pass complete: %s", result)

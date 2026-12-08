@@ -184,7 +184,7 @@ export const AuthPage: React.FC = () => {
                 </p>
               </div>
 
-              {/* Scheduled Queue Visual Preview */}
+              {/* Scheduled Queue Visual Preview (illustrative, not live data) */}
               <div className="pt-2">
                 <div className="p-3.5 rounded-lg bg-slate-800/80 border border-slate-700/80 space-y-2.5">
                   <div className="flex items-center justify-between">
@@ -203,7 +203,7 @@ export const AuthPage: React.FC = () => {
                   </div>
 
                   <p className="text-[11px] text-slate-300 line-clamp-2 leading-relaxed font-normal">
-                    "🚀 Launching our new architecture today: verified multi-channel delivery across Instagram & LinkedIn..."
+                    "🚀 Launching our new architecture today across Instagram & LinkedIn..."
                   </p>
                 </div>
               </div>

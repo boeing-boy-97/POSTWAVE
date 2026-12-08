@@ -9,7 +9,6 @@ import {
   CheckCircle2,
   AlertCircle,
   Plus,
-  RefreshCw,
   Trash2,
   ShieldCheck,
   Clock,
@@ -124,17 +123,15 @@ export const AccountsView: React.FC = () => {
                 >
                   <div className="flex items-start justify-between">
                     <div className="flex items-center gap-3">
-                      <img
-                        src={acc.profilePicUrl || 'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?w=150&auto=format&fit=crop&q=80'}
-                        alt={acc.accountName}
-                        className="w-10 h-10 rounded-lg object-cover border border-slate-200"
-                      />
+                      <div
+                        aria-hidden="true"
+                        className="w-10 h-10 rounded-lg bg-slate-100 border border-slate-200 flex items-center justify-center text-xs font-bold text-slate-600"
+                      >
+                        {(acc.accountName || '?').charAt(0).toUpperCase()}
+                      </div>
                       <div>
                         <h3 className="text-xs font-bold text-slate-900">{acc.accountName}</h3>
                         <div className="text-[11px] text-slate-500 font-medium">@{acc.accountHandle}</div>
-                        <div className="text-[10px] text-slate-400 font-medium mt-0.5">
-                          {acc.followerCount?.toLocaleString() || 0} Followers
-                        </div>
                       </div>
                     </div>
 
@@ -178,14 +175,6 @@ export const AccountsView: React.FC = () => {
                       Disconnect Channel
                     </button>
 
-                    <Button
-                      variant="secondary"
-                      size="sm"
-                      onClick={() => addToast(`Synchronized permissions for @${acc.accountHandle}`, 'success')}
-                      icon={<RefreshCw className="w-3 h-3" />}
-                    >
-                      Sync
-                    </Button>
                   </div>
                 </div>
               );

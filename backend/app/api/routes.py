@@ -8,7 +8,7 @@ from fastapi import APIRouter, Query
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.api.deps import CurrentUser, DbSession
+from app.api.deps import AuthDbSession, CurrentUser, DbSession
 from app.core.errors import PlatformNotAvailable
 from app.core.time import utcnow
 from app.domain.enums import Platform
@@ -53,7 +53,7 @@ router = APIRouter(prefix="/api")
 
 # --- auth ---------------------------------------------------------------------------------
 @router.post("/auth/signup", response_model=AuthOut, status_code=201)
-def signup(body: SignupIn, db: Session = DbSession) -> AuthOut:
+def signup(body: SignupIn, db: Session = AuthDbSession) -> AuthOut:
     workspace_name = (body.workspace_name or "").strip() or f"{body.name.strip()}'s workspace"
     user, workspace = auth.signup(
         db, email=body.email, password=body.password, name=body.name, workspace_name=workspace_name
@@ -66,7 +66,7 @@ def signup(body: SignupIn, db: Session = DbSession) -> AuthOut:
 
 
 @router.post("/auth/signin", response_model=AuthOut)
-def signin(body: SigninIn, db: Session = DbSession) -> AuthOut:
+def signin(body: SigninIn, db: Session = AuthDbSession) -> AuthOut:
     user = auth.authenticate(db, email=body.email, password=body.password)
     return AuthOut(token=create_access_token(user.id), user=UserOut.model_validate(user))
 

@@ -33,7 +33,7 @@ from sqlalchemy.orm import Session  # noqa: E402
 import app.models  # noqa: E402,F401
 from app.core.config import get_settings  # noqa: E402
 from app.database.base import Base  # noqa: E402
-from app.database.session import get_engine, session_factory  # noqa: E402
+from app.database.session import get_engine, session_factory, set_rls_system  # noqa: E402
 
 get_settings.cache_clear()
 BACKEND_ROOT = Path(__file__).resolve().parents[1]
@@ -57,6 +57,8 @@ def db(migrated_database: None) -> Iterator[Session]:
     with get_engine().begin() as conn:
         conn.execute(text(f"TRUNCATE {tables} RESTART IDENTITY CASCADE"))
     session = session_factory()()
+    # Service-level tests act as the trusted system. RLS-specific tests switch to a user context explicitly.
+    set_rls_system(session)
     try:
         yield session
     finally:

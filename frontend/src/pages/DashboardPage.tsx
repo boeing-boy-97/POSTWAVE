@@ -42,7 +42,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
     {
       label: 'Scheduled in Queue',
       value: scheduledPosts.length,
-      subtext: 'Auto-publishing active',
+      subtext: 'Queued for the publishing worker',
       icon: Clock,
       color: 'text-amber-600',
     },
@@ -62,8 +62,8 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
     },
     {
       label: 'Avg Engagement Rate',
-      value: `${analytics?.averageEngagementRate || 0}%`,
-      subtext: 'Calculated from published posts',
+      value: analytics?.metricsAvailable && analytics?.averageEngagementRate != null ? `${analytics.averageEngagementRate}%` : '—',
+      subtext: analytics?.metricsAvailable ? 'From collected provider data' : 'No provider analytics collected yet',
       icon: Heart,
       color: 'text-pink-600',
     },

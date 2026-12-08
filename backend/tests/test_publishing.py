@@ -548,13 +548,14 @@ def test_database_rejects_duplicate_idempotency_key(db, setup):
 
 
 def test_two_workers_never_claim_the_same_job(db, setup):
-    from app.database.session import session_factory
+    from app.database.session import session_factory, set_rls_system
 
     user, ws, account = setup
     post = make_post(db, user, ws, account)
     _schedule(db, user, ws, post)
     _run(db, now=AFTER, max_jobs=0)
     other = session_factory()()
+    set_rls_system(other)  # a second worker is a trusted system process
     try:
         # Worker A holds the row lock (uncommitted), so worker B must skip it.
         db.scalars(select(PublishingJob).with_for_update()).all()

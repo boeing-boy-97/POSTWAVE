@@ -7,7 +7,6 @@ import {
   Calendar,
   Clock,
   Send,
-  RefreshCw,
   CheckCircle2,
   AlertCircle,
   Eye,
@@ -37,24 +36,9 @@ export const PostDetailsModal: React.FC<PostDetailsModalProps> = ({
   onRefresh,
 }) => {
   const { addToast } = useToast();
-  const [retrying, setRetrying] = useState(false);
   const [cancelling, setCancelling] = useState(false);
 
   if (!post) return null;
-
-  const handleRetry = async () => {
-    setRetrying(true);
-    try {
-      await api.retryPost(post.id);
-      addToast('Retrying publication for unfulfilled channels...', 'info');
-      onRefresh();
-      onClose();
-    } catch (err: any) {
-      addToast(err.message || 'Retry failed', 'error');
-    } finally {
-      setRetrying(false);
-    }
-  };
 
   const handleCancel = async () => {
     setCancelling(true);
@@ -72,7 +56,6 @@ export const PostDetailsModal: React.FC<PostDetailsModalProps> = ({
 
   const status = (post.status || '').toUpperCase();
   const isScheduled = status === 'SCHEDULED';
-  const isFailed = status === 'FAILED' || status === 'PARTIALLY_PUBLISHED';
 
   return (
     <Modal isOpen={isOpen} onClose={onClose} title="Post Publication Timeline & Details" maxWidth="max-w-2xl">
@@ -112,11 +95,6 @@ export const PostDetailsModal: React.FC<PostDetailsModalProps> = ({
             {isScheduled && (
               <Button variant="danger" size="sm" loading={cancelling} onClick={handleCancel} icon={<Ban className="w-3.5 h-3.5" />}>
                 Cancel Schedule
-              </Button>
-            )}
-            {isFailed && (
-              <Button variant="primary" size="sm" loading={retrying} onClick={handleRetry} icon={<RefreshCw className="w-3.5 h-3.5" />}>
-                Retry Failed Targets
               </Button>
             )}
           </div>

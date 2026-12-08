@@ -99,7 +99,7 @@ export const CampaignStudioView: React.FC = () => {
     setApproving(true);
     try {
       const res = await api.approveScheduleCampaign(campaignId);
-      addToast(res.message || 'All campaign posts scheduled successfully!', 'success');
+      addToast(res.message || 'Campaign posts submitted for approval.', 'success');
       loadCampaigns();
     } catch (err: any) {
       addToast(err.message || 'Failed to schedule campaign', 'error');
@@ -221,19 +221,19 @@ export const CampaignStudioView: React.FC = () => {
                 </div>
 
                 <div>
-                  {activeCampaign.status !== 'COMPLETED' ? (
+                  {activeCampaign.status === 'ACTIVE' ? (
                     <Button
                       variant="primary"
                       size="md"
                       loading={approving}
                       onClick={() => handleApproveAndSchedule(activeCampaign.id)}
-                      icon={<Calendar className="w-3.5 h-3.5" />}
+                      icon={<Send className="w-3.5 h-3.5" />}
                     >
-                      Approve & Schedule All ({activeCampaign.sequence?.length || 7} Posts)
+                      Submit All for Approval ({activeCampaign.sequence?.length || 0} Posts)
                     </Button>
                   ) : (
                     <Badge variant="emerald" size="md" icon={<CheckCircle2 className="w-3.5 h-3.5" />}>
-                      All Posts Scheduled in Database
+                      Submitted for approval (drafts in the approval queue)
                     </Badge>
                   )}
                 </div>
@@ -259,7 +259,7 @@ export const CampaignStudioView: React.FC = () => {
                         </div>
 
                         <span className="text-[11px] font-semibold text-slate-500">
-                          {new Date(item.scheduledAt).toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' })} at 10:00 AM
+                          Suggested {new Date(item.plannedAt).toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' })}
                         </span>
                       </div>
 
