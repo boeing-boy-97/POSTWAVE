@@ -14,16 +14,45 @@ function authHeaders(): Record<string, string> {
   return token ? { Authorization: `Bearer ${token}` } : {};
 }
 
+/**
+ * Messages a user can act on. Never shows internal detail; the status code is shown so support can
+ * tell an API error from a proxy or host error.
+ */
+export function describeFailure(status: number, body: unknown, fallback: string, isJson: boolean): string {
+  if (isJson && body && typeof (body as { error?: unknown }).error === 'string') {
+    return (body as { error: string }).error;
+  }
+  if (status === 404) {
+    return `The sign-in service could not be found (HTTP 404). The site's API connection may be misconfigured. Please contact support.`;
+  }
+  if (status >= 500) {
+    return `The server is temporarily unavailable (HTTP ${status}). Please try again shortly.`;
+  }
+  if (status === 429) {
+    return 'Too many attempts. Please wait a moment and try again.';
+  }
+  return `${fallback} (HTTP ${status}).`;
+}
+
 async function request(path: string, init: RequestInit = {}, fallback = 'Request failed'): Promise<any> {
   const headers: Record<string, string> = { ...authHeaders(), ...((init.headers as Record<string, string>) || {}) };
   if (init.body && !(init.body instanceof FormData)) headers['Content-Type'] = 'application/json';
-  const res = await fetch(`${API_BASE}${path}`, { ...init, headers });
-  const text = await res.text();
-  let json: any = {};
+  let res: Response;
   try {
-    json = text ? JSON.parse(text) : {};
+    res = await fetch(`${API_BASE}${path}`, { ...init, headers });
   } catch {
-    json = {};
+    throw new Error('Could not reach the server. Check your connection and try again.');
+  }
+  const text = await res.text();
+  const contentType = res.headers.get('content-type') || '';
+  const isJson = contentType.includes('application/json');
+  let json: any = {};
+  if (isJson && text) {
+    try {
+      json = JSON.parse(text);
+    } catch {
+      json = {};
+    }
   }
   if (!res.ok) {
     // An expired or revoked session must sign the user out, not leave stale screens behind.
@@ -31,7 +60,7 @@ async function request(path: string, init: RequestInit = {}, fallback = 'Request
       localStorage.removeItem(TOKEN_KEY);
       window.dispatchEvent(new Event('postwave:session-expired'));
     }
-    throw new Error(json.error || fallback);
+    throw new Error(describeFailure(res.status, json, fallback, isJson));
   }
   return json;
 }

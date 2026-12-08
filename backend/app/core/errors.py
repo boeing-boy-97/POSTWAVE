@@ -8,6 +8,7 @@ from typing import Any
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from starlette.exceptions import HTTPException as StarletteHTTPException
 
 
 class AppError(Exception):
@@ -70,12 +71,28 @@ def register_error_handlers(app: FastAPI) -> None:
             content={"error": exc.message, "code": exc.code, "details": exc.details},
         )
 
+    @app.exception_handler(StarletteHTTPException)
+    async def _handle_http(_: Request, exc: StarletteHTTPException) -> JSONResponse:
+        # Unknown routes and wrong methods get the same JSON shape as every other API error. The web
+        # client can then tell "this API has no such route" apart from a proxy or host returning HTML.
+        if exc.status_code == 404:
+            code, message = "NOT_FOUND", "No such API endpoint."
+        elif exc.status_code == 405:
+            code, message = "METHOD_NOT_ALLOWED", "This endpoint does not accept that HTTP method."
+        else:
+            code, message = f"HTTP_{exc.status_code}", "The request could not be completed."
+        return JSONResponse(
+            status_code=exc.status_code,
+            content={"error": message, "code": code, "details": {}},
+            headers=exc.headers,
+        )
+
     @app.exception_handler(RequestValidationError)
     async def _handle_validation(_: Request, exc: RequestValidationError) -> JSONResponse:
         first = exc.errors()[0] if exc.errors() else {}
         field = ".".join(str(part) for part in first.get("loc", ())[1:]) or "request"
         return JSONResponse(
-            status_code=422,
+            status_code=400,
             content={
                 "error": f"Invalid value for {field}: {first.get('msg', 'not accepted')}.",
                 "code": "VALIDATION_ERROR",

@@ -197,7 +197,7 @@ def test_brand_rejects_unknown_doc_type(client):
     res = client.post(
         "/api/brand", headers=headers, json={"title": "X", "docType": "NOPE", "content": "long enough content"}
     )
-    assert res.status_code == 422
+    assert res.status_code == 400
 
 
 def test_library_routes_require_session(client):

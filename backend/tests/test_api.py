@@ -76,7 +76,7 @@ def test_signup_without_workspace_name_gets_default(client):
 
 def test_validation_error_is_a_plain_message_for_the_web_client(client):
     res = client.post("/api/auth/signup", json={"email": "not-an-email", "password": "x", "name": "n"})
-    assert res.status_code == 422
+    assert res.status_code == 400
     body = res.json()
     assert isinstance(body["error"], str) and body["error"]
     assert body["code"] == "VALIDATION_ERROR"
@@ -159,7 +159,7 @@ def test_invalid_timezone_rejected_by_schema(client):
         headers=_auth(user["token"]),
         json={"body": "x", "account_ids": ["a"], "timezone": "Not/AZone"},
     )
-    assert res.status_code == 422
+    assert res.status_code == 400
 
 
 def test_publish_now_route_refuses_draft(client):
