@@ -13,7 +13,7 @@ from fastapi.responses import RedirectResponse
 
 from app.core.config import get_settings
 from app.core.errors import AppError
-from app.database.session import session_factory
+from app.database.session import session_factory, set_rls_system
 from app.services.accounts import complete_connection
 
 logger = logging.getLogger("socialpilot.oauth")
@@ -41,6 +41,8 @@ def oauth_callback(
 
     factory = session_factory()
     with factory() as db:
+        # Pre-auth browser redirect. The signed, single-use state identifies the workspace and user.
+        set_rls_system(db)
         try:
             account_id = complete_connection(db, platform=key, state=state, code=code).id
         except AppError as exc:

@@ -125,7 +125,7 @@ def test_workspace_routes_hide_other_tenants(client):
 
 def test_post_create_and_read_round_trip(client):
 
-    from app.database.session import session_factory
+    from app.database.session import session_factory, set_rls_system
     from app.models import Workspace
     from app.services.workspaces import membership_for  # noqa: F401
     from tests.test_publishing import make_account
@@ -133,6 +133,7 @@ def test_post_create_and_read_round_trip(client):
     user = _signup(client, "poster@example.com")
     ws_id = client.get("/api/workspaces", headers=_auth(user["token"])).json()[0]["id"]
     db = session_factory()()
+    set_rls_system(db)  # test setup acts as the trusted system, like the worker
     try:
         account = make_account(db, db.get(Workspace, ws_id))
         account_id = account.id
@@ -164,11 +165,12 @@ def test_invalid_timezone_rejected_by_schema(client):
 def test_publish_now_route_refuses_draft(client):
     user = _signup(client, "pubnow@example.com")
     ws_id = client.get("/api/workspaces", headers=_auth(user["token"])).json()[0]["id"]
-    from app.database.session import session_factory
+    from app.database.session import session_factory, set_rls_system
     from app.models import Workspace
     from tests.test_publishing import make_account
 
     db = session_factory()()
+    set_rls_system(db)  # test setup acts as the trusted system, like the worker
     try:
         account_id = make_account(db, db.get(Workspace, ws_id)).id
     finally:
