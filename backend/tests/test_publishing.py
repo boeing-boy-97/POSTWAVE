@@ -602,3 +602,34 @@ def test_audit_metadata_strips_secret_keys(db, setup):
     row = db.scalars(select(AuditLog).where(AuditLog.action == "test.event")).one()
     stored = json.loads(row.metadata_json)
     assert stored == {"safe": 1}
+
+
+# --- user-facing failure summary --------------------------------------------------------------
+def test_failure_summary_is_plain_language_without_ids_or_internal_codes(db, setup):
+    """The summary is shown in the UI, so it must not contain account IDs or raw job status codes."""
+    from app.publishing.finalize import finalize_post
+
+    user, ws, account = setup
+    with override_connectors(FakeConnector()):
+        post = make_post(db, user, ws, account)
+        _schedule(db, user, ws, post)
+    job = _job(db, post)
+    job.status = JobStatus.FAILED_PERMANENT
+    job.last_error_code = ProviderAuthError.code
+    job.last_error_message = "raw provider text that must stay internal"
+    db.commit()
+    post_row = _post(db, post)
+    post_row.status = PostStatus.PUBLISHING
+    db.commit()
+
+    finalize_post(db, post_row, T0)
+    db.commit()
+
+    summary = _post(db, post).failure_summary
+    assert summary is not None
+    assert account.id not in summary
+    assert "FAILED_PERMANENT" not in summary
+    assert ProviderAuthError.code not in summary
+    assert "raw provider text" not in summary
+    assert "Reconnect" in summary
+    assert summary.startswith("Bluesky:")

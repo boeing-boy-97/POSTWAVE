@@ -6,7 +6,6 @@ import {
   Calendar,
   Clock,
   Send,
-  Trash2,
   CheckCircle2,
   AlertCircle,
   Eye,
@@ -104,16 +103,6 @@ export const PostCard: React.FC<PostCardProps> = ({ post, onRefresh, onEdit }) =
     }
   };
 
-  const handleDelete = async (e: React.MouseEvent) => {
-    e.stopPropagation();
-    try {
-      await api.deletePost(post.id);
-      addToast('Post deleted', 'info');
-      onRefresh();
-    } catch (err: any) {
-      addToast('Failed to delete post', 'error');
-    }
-  };
 
   const status = (post.status || '').toUpperCase();
   const isPublished = status === 'PUBLISHED';
@@ -255,13 +244,6 @@ export const PostCard: React.FC<PostCardProps> = ({ post, onRefresh, onEdit }) =
 
         {/* Footer Action Bar */}
         <div className="p-4 pt-0 border-t border-slate-100 flex items-center justify-between gap-2 mt-2">
-          <button
-            onClick={handleDelete}
-            className="p-2 rounded-xl text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors"
-            title="Delete Post"
-          >
-            <Trash2 className="w-3.5 h-3.5" />
-          </button>
 
           <div className="flex items-center gap-2">
             {isScheduled && (

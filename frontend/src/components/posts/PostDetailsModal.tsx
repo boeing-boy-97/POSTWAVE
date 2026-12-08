@@ -118,7 +118,7 @@ export const PostDetailsModal: React.FC<PostDetailsModalProps> = ({
 
         {/* Channel Execution Targets */}
         <div className="space-y-2.5">
-          <label className="text-xs font-bold text-slate-700 block">Platform Delivery Execution Targets</label>
+          <label className="text-xs font-bold text-slate-700 block">Destinations</label>
           <div className="space-y-2">
             {post.postAccounts && post.postAccounts.length > 0 ? (
               post.postAccounts.map((pa: any) => {

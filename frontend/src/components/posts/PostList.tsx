@@ -17,7 +17,6 @@ import {
   Heart,
   MessageCircle,
   Send,
-  Trash2,
   Ban,
   SlidersHorizontal
 } from 'lucide-react';
@@ -59,16 +58,6 @@ export const PostList: React.FC<PostListProps> = ({ onOpenComposer }) => {
     }
   };
 
-  const handlePublishNow = async (id: string, e: React.MouseEvent) => {
-    e.stopPropagation();
-    try {
-      await api.publishPostNow(id);
-      addToast('Post published immediately!', 'success');
-      fetchPosts();
-    } catch (err: any) {
-      addToast(err.message || 'Publish failed', 'error');
-    }
-  };
 
   const handleCancel = async (id: string, e: React.MouseEvent) => {
     e.stopPropagation();
@@ -92,17 +81,6 @@ export const PostList: React.FC<PostListProps> = ({ onOpenComposer }) => {
     }
   };
 
-  const handleDelete = async (id: string, e: React.MouseEvent) => {
-    e.stopPropagation();
-    if (!window.confirm('Are you sure you want to delete this post?')) return;
-    try {
-      await api.deletePost(id);
-      addToast('Post deleted', 'info');
-      setPosts(posts.filter((p) => p.id !== id));
-    } catch (err: any) {
-      addToast('Delete failed', 'error');
-    }
-  };
 
   const filteredPosts = posts.filter((p) =>
     p.content.toLowerCase().includes(search.toLowerCase())
@@ -195,7 +173,6 @@ export const PostList: React.FC<PostListProps> = ({ onOpenComposer }) => {
             const isPublished = status === 'PUBLISHED';
             const isPartial = status === 'PARTIALLY_PUBLISHED';
             const isFailed = status === 'FAILED';
-            const isDraft = status === 'DRAFT';
 
             return (
               <div
@@ -284,19 +261,6 @@ export const PostList: React.FC<PostListProps> = ({ onOpenComposer }) => {
                       </Button>
                     )}
 
-                    {isDraft && (
-                      <Button variant="primary" size="sm" onClick={(e) => handlePublishNow(post.id, e)} icon={<Send className="w-3 h-3" />}>
-                        Publish
-                      </Button>
-                    )}
-
-                    <button
-                      onClick={(e) => handleDelete(post.id, e)}
-                      className="p-1.5 rounded text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors"
-                      title="Delete post"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </button>
                   </div>
                 </div>
               </div>

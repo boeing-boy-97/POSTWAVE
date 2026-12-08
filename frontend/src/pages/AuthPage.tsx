@@ -206,7 +206,7 @@ export const AuthPage: React.FC = () => {
                   Multi-channel publishing, unified in one workspace.
                 </h1>
                 <p className="text-xs text-slate-400 leading-relaxed">
-                  Draft once, adapt natively for Instagram and LinkedIn with AI, and schedule to official APIs with automatic background queue workers.
+                  Draft once, adapt natively for Instagram and LinkedIn with AI, and schedule to official platform APIs. Nothing publishes without approval.
                 </p>
               </div>
 
@@ -237,9 +237,9 @@ export const AuthPage: React.FC = () => {
 
             <div className="pt-6 border-t border-slate-800 text-[11px] text-slate-400 flex items-center justify-between">
               <span className="flex items-center gap-1.5">
-                <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" /> AES-256 Encrypted Vault
+                <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" /> Secure sign-in
               </span>
-              <span>PostgreSQL + Prisma</span>
+              <span>Official platform APIs only</span>
             </div>
           </div>
 

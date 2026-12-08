@@ -22,17 +22,9 @@ export class ErrorBoundary extends React.Component<
     super(props);
   }
 
-  static getDerivedStateFromError(error: Error): ErrorBoundaryState {
-    let message = error.message || 'An unexpected error occurred.';
-    try {
-      const parsed = JSON.parse(message);
-      if (parsed && parsed.error && parsed.operationType) {
-        message = `Database ${parsed.operationType} error on ${parsed.path || 'resource'}: ${parsed.error}`;
-      }
-    } catch {
-      // Plain error message
-    }
-    return { hasError: true, message };
+  // Users see a short, safe message. Raw error text stays in the console.
+  static getDerivedStateFromError(): ErrorBoundaryState {
+    return { hasError: true, message: 'An unexpected error occurred. Reloading usually fixes it.' };
   }
 
   componentDidCatch(error: Error, info: React.ErrorInfo) {

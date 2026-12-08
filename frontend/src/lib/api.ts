@@ -15,23 +15,37 @@ function authHeaders(): Record<string, string> {
 }
 
 /**
- * Messages a user can act on. Never shows internal detail; the status code is shown so support can
- * tell an API error from a proxy or host error.
+ * Messages a user can act on. Server internals, status codes and provider details are never shown;
+ * the raw status goes to the console for debugging only.
  */
 export function describeFailure(status: number, body: unknown, fallback: string, isJson: boolean): string {
   if (isJson && body && typeof (body as { error?: unknown }).error === 'string') {
     return (body as { error: string }).error;
   }
   if (status === 404) {
-    return `The sign-in service could not be found (HTTP 404). The site's API connection may be misconfigured. Please contact support.`;
+    return 'That page or service is not available right now. Please refresh and try again.';
   }
   if (status >= 500) {
-    return `The server is temporarily unavailable (HTTP ${status}). Please try again shortly.`;
+    return 'The service is temporarily unavailable. Please try again shortly.';
   }
   if (status === 429) {
     return 'Too many attempts. Please wait a moment and try again.';
   }
-  return `${fallback} (HTTP ${status}).`;
+  return fallback;
+}
+
+/** Friendly wording for account health codes from the server. Unknown codes get a generic message. */
+export function describeAccountIssue(code: string | null | undefined): string | null {
+  if (!code) return null;
+  const messages: Record<string, string> = {
+    TOKEN_EXPIRED: 'Permission expired. Reconnect this account to keep publishing.',
+    TOKEN_UNREADABLE: 'Stored permission could not be read. Reconnect this account.',
+    ACCOUNT_DISCONNECTED: 'This account was disconnected.',
+    ACCOUNT_NOT_CONNECTED: 'This account is not connected. Reconnect it to publish.',
+    RATE_LIMITED: 'The platform is limiting requests right now. Publishing will resume automatically.',
+    PROVIDER_UNAVAILABLE: 'The platform is temporarily unavailable.',
+  };
+  return messages[code] ?? 'This account needs attention. Reconnect it if publishing fails.';
 }
 
 async function request(path: string, init: RequestInit = {}, fallback = 'Request failed'): Promise<any> {
@@ -87,7 +101,8 @@ function mapAccount(a: any) {
     accountHandle: a.handle ?? '',
     // The UI shows an "expired" state for accounts that need the user to reconnect.
     status: a.status === 'ACTION_REQUIRED' ? 'EXPIRED' : a.status,
-    lastErrorCode: a.last_error_code ?? null,
+    // Only the user-facing message leaves this client mapping; the raw code is not kept.
+    issue: describeAccountIssue(a.last_error_code),
   };
 }
 
@@ -102,6 +117,7 @@ function mapPost(p: any, accountsById: Map<string, any>) {
     timezone: p.timezone,
     scheduledAt: p.scheduled_at,
     publishedAt: p.published_at,
+    // Already a plain-language summary written by the server (no IDs or internal codes).
     failureReason: p.failure_summary,
     latestVersionNumber: p.latest_version_number,
     approvedVersionNumber: p.approved_version_number,
@@ -142,6 +158,11 @@ export const api = {
   // Which sign-in options the backend offers. Booleans only; no client IDs or secrets reach the browser.
   async getAuthProviders(): Promise<{ password: boolean; google: boolean; firebase: boolean }> {
     return request('/auth/providers', {}, 'Failed to load sign-in options');
+  },
+
+  /** Which platforms the server can connect right now. Connectable is empty until credentials exist. */
+  async getPlatforms(): Promise<{ all: string[]; connectable: string[] }> {
+    return request('/platforms', {}, 'Failed to load platforms');
   },
 
   async getMe() {
@@ -243,12 +264,9 @@ export const api = {
     return mapPost(p, await accountsMap(wsId));
   },
 
-  async retryPost(_id: string): Promise<never> {
-    throw new Error('Retrying a failed post is not available yet.');
-  },
-
-  async deletePost(_id: string): Promise<never> {
-    throw new Error('Deleting posts is not available yet. Cancel the post instead.');
+  /** Retries a failed or partially published post. Uses the approved version; the server re-checks state. */
+  async retryPost(id: string) {
+    return this.publishPostNow(id);
   },
 
   // Brand Memory
