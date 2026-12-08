@@ -1,0 +1,7 @@
+# PostWave: the public sign-in page is open to crawlers.
+# The dashboard is behind sign-in and is not listed in the sitemap.
+User-agent: *
+Allow: /
+Disallow: /api/
+
+Sitemap: https://postewave.vercel.app/sitemap.xml
