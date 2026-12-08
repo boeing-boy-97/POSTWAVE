@@ -24,7 +24,6 @@ import { PageHeader } from '../layout/PageHeader';
 import { Button } from '../ui/Button';
 import { Badge } from '../ui/Badge';
 import { Modal } from '../ui/Modal';
-import { Input } from '../ui/Input';
 import { EmptyState } from '../ui/EmptyState';
 
 export const AccountsView: React.FC = () => {
@@ -33,9 +32,6 @@ export const AccountsView: React.FC = () => {
   const [loading, setLoading] = useState(false);
   const [showConnectModal, setShowConnectModal] = useState(false);
   const [connectPlatform, setConnectPlatform] = useState<string>('INSTAGRAM');
-  const [accName, setAccName] = useState('');
-  const [accHandle, setAccHandle] = useState('');
-  const [tokenInput, setTokenInput] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
@@ -54,25 +50,13 @@ export const AccountsView: React.FC = () => {
     }
   };
 
-  const handleConnect = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleConnect = async (platform: string) => {
     setSubmitting(true);
     try {
-      await api.connectAccount({
-        platform: connectPlatform,
-        accountName: accName,
-        accountHandle: accHandle,
-        accessToken: tokenInput || undefined,
-      });
-      addToast(`Connected ${connectPlatform} account successfully!`, 'success');
-      setShowConnectModal(false);
-      setAccName('');
-      setAccHandle('');
-      setTokenInput('');
-      fetchAccounts();
+      // Redirects to the provider's consent page. The server stores the account after the official callback.
+      await api.startAccountConnection(platform);
     } catch (err: any) {
-      addToast(err.message || 'Failed to connect account', 'error');
-    } finally {
+      addToast(err.message || 'Failed to start connection', 'error');
       setSubmitting(false);
     }
   };
@@ -269,7 +253,7 @@ export const AccountsView: React.FC = () => {
         onClose={() => setShowConnectModal(false)}
         title="Connect Social Channel"
       >
-        <form onSubmit={handleConnect} className="space-y-3.5">
+        <div className="space-y-3.5">
           <div className="space-y-1">
             <label className="text-xs font-semibold text-slate-700 block">Target Platform</label>
             <select
@@ -288,46 +272,22 @@ export const AccountsView: React.FC = () => {
             </select>
           </div>
 
-          <Input
-            label="Display / Organization Name"
-            required
-            value={accName}
-            onChange={(e) => setAccName(e.target.value)}
-            placeholder="e.g. Modern Creative Studio"
-          />
+          <p className="text-[11px] text-slate-500 leading-relaxed">
+            You will sign in with the platform and approve access there. Postwave never asks for your password or
+            an access token, and accounts appear here only after the platform confirms the connection.
+          </p>
 
-          <Input
-            label="Channel Handle / Identifier"
-            required
-            value={accHandle}
-            onChange={(e) => setAccHandle(e.target.value)}
-            placeholder="e.g. moderncreativestudio"
-          />
-
-          <Input
-            label="Platform Access Token (Optional)"
-            type="password"
-            value={tokenInput}
-            onChange={(e) => setTokenInput(e.target.value)}
-            placeholder="Paste verified OAuth Access Token / Bearer Token"
-          />
-
-          <div className="p-2.5 rounded-lg bg-indigo-50/70 border border-indigo-100 flex items-start gap-2 text-[11px] text-indigo-900 leading-relaxed">
-            <Info className="w-3.5 h-3.5 text-indigo-600 shrink-0 mt-0.5" />
-            <span>
-              Credentials are encrypted using <strong>AES-256-GCM</strong> and verified against official platform publishing endpoints.
-            </span>
-          </div>
-
-          <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
-            <Button variant="secondary" size="md" type="button" onClick={() => setShowConnectModal(false)}>
-              Cancel
-            </Button>
-            <Button variant="primary" size="md" type="submit" loading={submitting}>
-              Authorize Channel
-            </Button>
-          </div>
-        </form>
+          <Button
+            variant="primary"
+            size="md"
+            type="button"
+            loading={submitting}
+            onClick={() => handleConnect(connectPlatform)}
+            className="w-full"
+          >
+            Continue to platform
+          </Button>
+        </div>
       </Modal>
     </div>
   );

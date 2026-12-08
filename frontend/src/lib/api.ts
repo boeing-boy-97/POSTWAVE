@@ -1,340 +1,282 @@
-const API_BASE = '/api';
+/**
+ * Web client for the FastAPI backend.
+ *
+ * Workspace-scoped resources (accounts, posts) are called under /api/workspaces/{id}/...
+ * Library resources (brand, templates, campaigns, analytics, AI, uploads) are per user.
+ * Responses are mapped to the shapes the UI components already use.
+ */
 
-function getAuthHeader(): Record<string, string> {
-  const token = localStorage.getItem('postwave_auth_token');
+const API_BASE = '/api';
+const TOKEN_KEY = 'postwave_auth_token';
+
+function authHeaders(): Record<string, string> {
+  const token = localStorage.getItem(TOKEN_KEY);
   return token ? { Authorization: `Bearer ${token}` } : {};
+}
+
+async function request(path: string, init: RequestInit = {}, fallback = 'Request failed'): Promise<any> {
+  const headers: Record<string, string> = { ...authHeaders(), ...((init.headers as Record<string, string>) || {}) };
+  if (init.body && !(init.body instanceof FormData)) headers['Content-Type'] = 'application/json';
+  const res = await fetch(`${API_BASE}${path}`, { ...init, headers });
+  const text = await res.text();
+  let json: any = {};
+  try {
+    json = text ? JSON.parse(text) : {};
+  } catch {
+    json = {};
+  }
+  if (!res.ok) throw new Error(json.error || fallback);
+  return json;
+}
+
+const json = (body: unknown): RequestInit => ({ method: 'POST', body: JSON.stringify(body) });
+
+// Workspace resolution: the first workspace the user belongs to (owner first, as returned by the API).
+let workspaceCache: { token: string; id: string } | null = null;
+
+async function workspaceId(): Promise<string> {
+  const token = localStorage.getItem(TOKEN_KEY) || '';
+  if (workspaceCache && workspaceCache.token === token) return workspaceCache.id;
+  const list = await request('/workspaces', {}, 'Failed to load workspaces');
+  if (!Array.isArray(list) || list.length === 0) throw new Error('No workspace is available for this account.');
+  workspaceCache = { token, id: list[0].id };
+  return list[0].id;
+}
+
+function mapAccount(a: any) {
+  return {
+    id: a.id,
+    platform: a.platform,
+    accountName: a.display_name,
+    accountHandle: a.handle ?? '',
+    // The UI shows an "expired" state for accounts that need the user to reconnect.
+    status: a.status === 'ACTION_REQUIRED' ? 'EXPIRED' : a.status,
+    lastErrorCode: a.last_error_code ?? null,
+  };
+}
+
+function mapPost(p: any, accountsById: Map<string, any>) {
+  const targets = (p.target_account_ids || [])
+    .map((id: string) => accountsById.get(id))
+    .filter(Boolean);
+  return {
+    id: p.id,
+    status: p.status,
+    content: p.body,
+    timezone: p.timezone,
+    scheduledAt: p.scheduled_at,
+    publishedAt: p.published_at,
+    failureReason: p.failure_summary,
+    latestVersionNumber: p.latest_version_number,
+    approvedVersionNumber: p.approved_version_number,
+    createdAt: p.created_at,
+    // Media is not stored by the post model yet, so there are no attachments.
+    mediaUrls: [] as string[],
+    platforms: [...new Set(targets.map((a: any) => a.platform))],
+    // Per-target delivery status is not exposed on the post yet, so it is left unset.
+    postAccounts: targets.map((a: any) => ({
+      id: a.id,
+      platform: a.platform,
+      status: undefined,
+      account: { accountName: a.accountName, accountHandle: a.accountHandle },
+    })),
+  };
+}
+
+async function accountsMap(wsId: string): Promise<Map<string, any>> {
+  const rows = await request(`/workspaces/${wsId}/accounts`, {}, 'Failed to fetch accounts');
+  return new Map(rows.map((a: any) => [a.id, mapAccount(a)]));
 }
 
 export const api = {
   // Authentication
   async signup(payload: { name: string; email: string; password: string }) {
-    const res = await fetch(`${API_BASE}/auth/signup`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload),
-    });
-    const json = await res.json();
-    if (!res.ok) throw new Error(json.error || 'Failed to sign up');
-    return json;
+    return request('/auth/signup', json(payload), 'Failed to sign up');
   },
 
   async signin(payload: { email: string; password: string }) {
-    const res = await fetch(`${API_BASE}/auth/signin`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload),
-    });
-    const json = await res.json();
-    if (!res.ok) throw new Error(json.error || 'Failed to sign in');
-    return json;
+    return request('/auth/signin', json(payload), 'Failed to sign in');
   },
 
   async getMe() {
-    const res = await fetch(`${API_BASE}/auth/me`, {
-      headers: { ...getAuthHeader() },
-    });
-    const json = await res.json();
-    if (!res.ok) throw new Error(json.error || 'Failed to fetch user session');
-    return json.user;
+    const res = await request('/auth/me', {}, 'Failed to fetch user session');
+    return res.user;
   },
 
-  // Accounts
+  // Accounts (connected only through official OAuth; there is no manual entry)
   async getAccounts() {
-    const res = await fetch(`${API_BASE}/accounts`, {
-      headers: { ...getAuthHeader() },
-    });
-    const json = await res.json();
-    if (!res.ok) throw new Error(json.error || 'Failed to fetch accounts');
-    return json.data;
+    const wsId = await workspaceId();
+    const rows = await request(`/workspaces/${wsId}/accounts`, {}, 'Failed to fetch accounts');
+    return rows.map(mapAccount);
   },
 
-  async connectAccount(payload: { platform: string; accountName: string; accountHandle: string; accessToken?: string }) {
-    const res = await fetch(`${API_BASE}/accounts/connect`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        ...getAuthHeader(),
-      },
-      body: JSON.stringify(payload),
-    });
-    const json = await res.json();
-    if (!res.ok) throw new Error(json.error || 'Failed to connect account');
-    return json.data;
+  /** Starts the official OAuth flow for a platform and sends the browser to the provider. */
+  async startAccountConnection(platform: string) {
+    const wsId = await workspaceId();
+    const res = await request(`/workspaces/${wsId}/accounts/${platform}/connect`, { method: 'POST' }, 'Failed to start connection');
+    window.location.href = res.authorization_url;
   },
 
   async disconnectAccount(id: string) {
-    const res = await fetch(`${API_BASE}/accounts/${id}`, {
-      method: 'DELETE',
-      headers: { ...getAuthHeader() },
-    });
-    const json = await res.json();
-    if (!res.ok) throw new Error(json.error || 'Failed to disconnect account');
-    return json;
+    const wsId = await workspaceId();
+    return request(`/workspaces/${wsId}/accounts/${id}/disconnect`, { method: 'POST' }, 'Failed to disconnect account');
   },
 
   // Posts
   async getPosts(status?: string, platform?: string, search?: string) {
-    const params = new URLSearchParams();
-    if (status && status !== 'ALL' && status !== 'all') params.append('status', status);
-    if (platform && platform !== 'ALL' && platform !== 'all') params.append('platform', platform);
-    if (search) params.append('search', search);
-
-    const res = await fetch(`${API_BASE}/posts?${params.toString()}`, {
-      headers: { ...getAuthHeader() },
-    });
-    const json = await res.json();
-    if (!res.ok) throw new Error(json.error || 'Failed to fetch posts');
-    return json.data;
+    const wsId = await workspaceId();
+    const [rows, accounts] = await Promise.all([
+      request(`/workspaces/${wsId}/posts`, {}, 'Failed to fetch posts'),
+      accountsMap(wsId),
+    ]);
+    let posts = rows.map((p: any) => mapPost(p, accounts));
+    if (status && status !== 'ALL' && status !== 'all') posts = posts.filter((p: any) => p.status === status);
+    if (platform && platform !== 'ALL' && platform !== 'all') {
+      posts = posts.filter((p: any) => p.platforms.includes(platform));
+    }
+    if (search) {
+      const q = search.toLowerCase();
+      posts = posts.filter((p: any) => (p.content || '').toLowerCase().includes(q));
+    }
+    return posts;
   },
 
   async getPostById(id: string) {
-    const res = await fetch(`${API_BASE}/posts/${id}`, {
-      headers: { ...getAuthHeader() },
-    });
-    const json = await res.json();
-    if (!res.ok) throw new Error(json.error || 'Failed to fetch post');
-    return json.data;
+    const wsId = await workspaceId();
+    const [p, accounts] = await Promise.all([
+      request(`/workspaces/${wsId}/posts/${id}`, {}, 'Failed to fetch post'),
+      accountsMap(wsId),
+    ]);
+    return mapPost(p, accounts);
   },
 
-  async createPost(payload: any) {
-    const res = await fetch(`${API_BASE}/posts`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        ...getAuthHeader(),
-      },
-      body: JSON.stringify(payload),
-    });
-    const json = await res.json();
-    if (!res.ok) throw new Error(json.error || 'Failed to create post');
-    return json.data;
+  /** Creates a draft. When submit is true, the draft is then sent for approval. */
+  async createPost(payload: { content: string; accountIds: string[]; timezone?: string; submit?: boolean }) {
+    const wsId = await workspaceId();
+    const created = await request(
+      `/workspaces/${wsId}/posts`,
+      json({ body: payload.content, account_ids: payload.accountIds, timezone: payload.timezone || 'UTC' }),
+      'Failed to create post',
+    );
+    let post = created;
+    if (payload.submit) {
+      post = await request(`/workspaces/${wsId}/posts/${created.id}/submit`, { method: 'POST' }, 'Failed to submit for approval');
+    }
+    return mapPost(post, await accountsMap(wsId));
+  },
+
+  /** Sends the latest version of a draft for approval. */
+  async submitPost(id: string) {
+    const wsId = await workspaceId();
+    const p = await request(`/workspaces/${wsId}/posts/${id}/submit`, { method: 'POST' }, 'Failed to submit for approval');
+    return mapPost(p, await accountsMap(wsId));
+  },
+
+  /** Approves the given version (owners and admins only; the server enforces this). */
+  async approvePost(id: string, versionNumber: number) {
+    const wsId = await workspaceId();
+    const p = await request(`/workspaces/${wsId}/posts/${id}/approve`, json({ version_number: versionNumber }), 'Failed to approve post');
+    return mapPost(p, await accountsMap(wsId));
+  },
+
+  async schedulePost(id: string, scheduledAtIso: string) {
+    const wsId = await workspaceId();
+    const p = await request(`/workspaces/${wsId}/posts/${id}/schedule`, json({ scheduled_at: scheduledAtIso }), 'Failed to schedule post');
+    return mapPost(p, await accountsMap(wsId));
   },
 
   async publishPostNow(id: string) {
-    const res = await fetch(`${API_BASE}/posts/${id}/publish`, {
-      method: 'POST',
-      headers: { ...getAuthHeader() },
-    });
-    const json = await res.json();
-    if (!res.ok) throw new Error(json.error || 'Failed to publish post immediately');
-    return json.data;
+    const wsId = await workspaceId();
+    const p = await request(`/workspaces/${wsId}/posts/${id}/publish-now`, { method: 'POST' }, 'Failed to publish post immediately');
+    return mapPost(p, await accountsMap(wsId));
   },
 
   async cancelPost(id: string) {
-    const res = await fetch(`${API_BASE}/posts/${id}/cancel`, {
-      method: 'POST',
-      headers: { ...getAuthHeader() },
-    });
-    const json = await res.json();
-    if (!res.ok) throw new Error(json.error || 'Failed to cancel post');
-    return json.data;
+    const wsId = await workspaceId();
+    const p = await request(`/workspaces/${wsId}/posts/${id}/cancel`, { method: 'POST' }, 'Failed to cancel post');
+    return mapPost(p, await accountsMap(wsId));
   },
 
-  async retryPost(id: string) {
-    const res = await fetch(`${API_BASE}/posts/${id}/retry`, {
-      method: 'POST',
-      headers: { ...getAuthHeader() },
-    });
-    const json = await res.json();
-    if (!res.ok) throw new Error(json.error || 'Failed to retry post');
-    return json.data;
+  async retryPost(_id: string): Promise<never> {
+    throw new Error('Retrying a failed post is not available yet.');
   },
 
-  async deletePost(id: string) {
-    const res = await fetch(`${API_BASE}/posts/${id}`, {
-      method: 'DELETE',
-      headers: { ...getAuthHeader() },
-    });
-    const json = await res.json();
-    if (!res.ok) throw new Error(json.error || 'Failed to delete post');
-    return json.data;
+  async deletePost(_id: string): Promise<never> {
+    throw new Error('Deleting posts is not available yet. Cancel the post instead.');
   },
 
-  // Brand Memory (RAG)
+  // Brand Memory
   async getBrandDocs() {
-    const res = await fetch(`${API_BASE}/brand`, {
-      headers: { ...getAuthHeader() },
-    });
-    const json = await res.json();
-    if (!res.ok) throw new Error(json.error || 'Failed to fetch brand documents');
-    return json;
+    return request('/brand', {}, 'Failed to fetch brand documents');
   },
 
   async createBrandDoc(payload: { title: string; docType: string; content: string; summary?: string; tags?: string[] }) {
-    const res = await fetch(`${API_BASE}/brand`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        ...getAuthHeader(),
-      },
-      body: JSON.stringify(payload),
-    });
-    const json = await res.json();
-    if (!res.ok) throw new Error(json.error || 'Failed to ingest brand document');
-    return json.data;
+    const res = await request('/brand', json(payload), 'Failed to ingest brand document');
+    return res.data;
   },
 
   async updateBrandVoice(brandVoice: string) {
-    const res = await fetch(`${API_BASE}/brand/voice`, {
-      method: 'PUT',
-      headers: {
-        'Content-Type': 'application/json',
-        ...getAuthHeader(),
-      },
-      body: JSON.stringify({ brandVoice }),
-    });
-    const json = await res.json();
-    if (!res.ok) throw new Error(json.error || 'Failed to update brand voice');
-    return json;
+    return request('/brand/voice', { method: 'PUT', body: JSON.stringify({ brandVoice }) }, 'Failed to update brand voice');
   },
 
   async deleteBrandDoc(id: string) {
-    const res = await fetch(`${API_BASE}/brand/${id}`, {
-      method: 'DELETE',
-      headers: { ...getAuthHeader() },
-    });
-    const json = await res.json();
-    if (!res.ok) throw new Error(json.error || 'Failed to delete document');
-    return json;
+    return request(`/brand/${id}`, { method: 'DELETE' }, 'Failed to delete document');
   },
 
   // Campaigns Studio
   async getCampaigns() {
-    const res = await fetch(`${API_BASE}/campaigns`, {
-      headers: { ...getAuthHeader() },
-    });
-    const json = await res.json();
-    if (!res.ok) throw new Error(json.error || 'Failed to fetch campaigns');
-    return json.data;
+    return (await request('/campaigns', {}, 'Failed to fetch campaigns')).data;
   },
 
   async generateCampaign(payload: { name: string; objective: string; durationDays: number; targetPlatforms: string[] }) {
-    const res = await fetch(`${API_BASE}/campaigns/generate`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        ...getAuthHeader(),
-      },
-      body: JSON.stringify(payload),
-    });
-    const json = await res.json();
-    if (!res.ok) throw new Error(json.error || 'Failed to generate campaign');
-    return json.data;
+    return (await request('/campaigns/generate', json(payload), 'Failed to generate campaign')).data;
   },
 
+  /** Creates drafts for the approval queue. Nothing is scheduled directly. */
   async approveScheduleCampaign(id: string) {
-    const res = await fetch(`${API_BASE}/campaigns/${id}/approve-schedule`, {
-      method: 'POST',
-      headers: { ...getAuthHeader() },
-    });
-    const json = await res.json();
-    if (!res.ok) throw new Error(json.error || 'Failed to schedule campaign');
-    return json;
+    return request(`/campaigns/${id}/approve-schedule`, { method: 'POST' }, 'Failed to submit campaign for approval');
   },
 
   async deleteCampaign(id: string) {
-    const res = await fetch(`${API_BASE}/campaigns/${id}`, {
-      method: 'DELETE',
-      headers: { ...getAuthHeader() },
-    });
-    const json = await res.json();
-    if (!res.ok) throw new Error(json.error || 'Failed to delete campaign');
-    return json;
+    return request(`/campaigns/${id}`, { method: 'DELETE' }, 'Failed to delete campaign');
   },
 
   // Templates
   async getTemplates() {
-    const res = await fetch(`${API_BASE}/templates`, {
-      headers: { ...getAuthHeader() },
-    });
-    const json = await res.json();
-    if (!res.ok) throw new Error(json.error || 'Failed to fetch templates');
-    return json.data;
+    return (await request('/templates', {}, 'Failed to fetch templates')).data;
   },
 
   async createTemplate(payload: { title: string; content: string; mediaUrls?: string[]; platforms?: string[] }) {
-    const res = await fetch(`${API_BASE}/templates`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        ...getAuthHeader(),
-      },
-      body: JSON.stringify(payload),
-    });
-    const json = await res.json();
-    if (!res.ok) throw new Error(json.error || 'Failed to create template');
-    return json.data;
+    return (await request('/templates', json(payload), 'Failed to create template')).data;
   },
 
   async deleteTemplate(id: string) {
-    const res = await fetch(`${API_BASE}/templates/${id}`, {
-      method: 'DELETE',
-      headers: { ...getAuthHeader() },
-    });
-    const json = await res.json();
-    if (!res.ok) throw new Error(json.error || 'Failed to delete template');
-    return json.data;
+    return request(`/templates/${id}`, { method: 'DELETE' }, 'Failed to delete template');
   },
 
-  // Analytics
+  // Analytics (real counts; engagement metrics are null until provider analytics exist)
   async getAnalytics() {
-    const res = await fetch(`${API_BASE}/analytics`, {
-      headers: { ...getAuthHeader() },
-    });
-    const json = await res.json();
-    if (!res.ok) throw new Error(json.error || 'Failed to fetch analytics');
-    return json.data;
+    return (await request('/analytics', {}, 'Failed to fetch analytics')).data;
   },
 
   // AI Content
   async generateAIContent(payload: { topic: string; platform?: string; tone?: string; targetAudience?: string; additionalInstructions?: string }) {
-    const res = await fetch(`${API_BASE}/ai/generate`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        ...getAuthHeader(),
-      },
-      body: JSON.stringify(payload),
-    });
-    const json = await res.json();
-    if (!res.ok) throw new Error(json.error || 'Failed to generate AI content');
-    return json.data;
+    return (await request('/ai/generate', json(payload), 'Failed to generate AI content')).data;
   },
 
   async adaptAllPlatforms(masterContent: string) {
-    const res = await fetch(`${API_BASE}/ai/adapt-all`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        ...getAuthHeader(),
-      },
-      body: JSON.stringify({ masterContent }),
-    });
-    const json = await res.json();
-    if (!res.ok) throw new Error(json.error || 'Failed to adapt content across platforms');
-    return json.data;
+    return (await request('/ai/adapt-all', json({ masterContent }), 'Failed to adapt content across platforms')).data;
   },
 
   // Media
   async getStockPresets() {
-    const res = await fetch(`${API_BASE}/upload/presets`, {
-      headers: { ...getAuthHeader() },
-    });
-    const json = await res.json();
-    if (!res.ok) throw new Error(json.error || 'Failed to fetch stock presets');
-    return json.data;
+    return (await request('/upload/presets', {}, 'Failed to fetch stock presets')).data;
   },
 
   async uploadMedia(file: File) {
     const formData = new FormData();
     formData.append('file', file);
-    const res = await fetch(`${API_BASE}/upload`, {
-      method: 'POST',
-      headers: { ...getAuthHeader() },
-      body: formData,
-    });
-    const json = await res.json();
-    if (!res.ok) throw new Error(json.error || 'Failed to upload media');
-    return json.url;
+    const res = await request('/upload', { method: 'POST', body: formData }, 'Failed to upload media');
+    return res.url;
   },
 };

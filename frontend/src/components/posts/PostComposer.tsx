@@ -189,7 +189,7 @@ export const PostComposer: React.FC<PostComposerProps> = ({
     addToast('Inserted into Master Content Editor', 'success');
   };
 
-  const handleSavePost = async (status: 'SCHEDULED' | 'PUBLISHED' | 'DRAFT') => {
+  const handleSavePost = async (action: 'DRAFT' | 'SUBMIT') => {
     const activeText = activeEditorTab === 'MASTER' ? masterContent : (platformVariants[activeEditorTab] || masterContent);
     if (!activeText.trim()) {
       addToast('Please enter post content/caption', 'error');
@@ -203,27 +203,16 @@ export const PostComposer: React.FC<PostComposerProps> = ({
 
     setIsSubmitting(true);
     try {
-      const selectedAccObjects = accounts.filter((a) => selectedAccountIds.includes(a.id));
-      const targetPlatforms = [...new Set(selectedAccObjects.map((a) => a.platform))];
-
-      const payload = {
+      // The post model stores one body and its target accounts. Platform variants and media are not stored yet.
+      await api.createPost({
         accountIds: selectedAccountIds,
-        targetPlatforms,
         content: masterContent || activeText,
-        platformVariants,
-        mediaUrls: [mediaUrl],
-        mediaType,
-        status,
-        scheduledAt: status === 'SCHEDULED' ? new Date(scheduledDateTime).toISOString() : undefined,
         timezone,
-      };
+        submit: action === 'SUBMIT',
+      });
 
-      await api.createPost(payload);
-
-      if (status === 'PUBLISHED') {
-        addToast('Post published immediately across selected channels!', 'success');
-      } else if (status === 'SCHEDULED') {
-        addToast(`Post scheduled for ${new Date(scheduledDateTime).toLocaleDateString()} at ${new Date(scheduledDateTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}!`, 'success');
+      if (action === 'SUBMIT') {
+        addToast('Submitted for approval. An owner or admin can now approve it.', 'success');
       } else {
         addToast('Draft saved successfully', 'info');
       }
@@ -525,57 +514,14 @@ export const PostComposer: React.FC<PostComposerProps> = ({
             )}
           </div>
 
-          {/* Schedule Date & Time */}
-          <div className="p-3.5 rounded-lg bg-slate-50 border border-slate-200 space-y-2.5">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold text-slate-800 flex items-center gap-1.5">
-                <Calendar className="w-3.5 h-3.5 text-indigo-600" />
-                Publishing Schedule
-              </span>
-              <span className="text-[10px] font-medium text-slate-500">
-                Timezone: {timezone}
-              </span>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-              <div>
-                <label className="text-[11px] font-semibold text-slate-500 block mb-1">Target Date & Time</label>
-                <input
-                  type="datetime-local"
-                  value={scheduledDateTime}
-                  onChange={(e) => setScheduledDateTime(e.target.value)}
-                  className="w-full h-8 px-2.5 rounded-md bg-white border border-slate-200 focus:border-indigo-600 focus:outline-none text-xs text-slate-800 font-semibold"
-                />
-              </div>
-
-              <div>
-                <label className="text-[11px] font-semibold text-slate-500 block mb-1">Quick Slots</label>
-                <div className="flex gap-1">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const d = new Date();
-                      d.setHours(18, 30, 0, 0);
-                      setScheduledDateTime(d.toISOString().slice(0, 16));
-                    }}
-                    className="text-[10px] px-2 py-1.5 rounded bg-white hover:bg-indigo-50 text-slate-700 hover:text-indigo-700 border border-slate-200 font-semibold"
-                  >
-                    Today 6:30 PM
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const d = new Date(Date.now() + 86400000);
-                      d.setHours(9, 30, 0, 0);
-                      setScheduledDateTime(d.toISOString().slice(0, 16));
-                    }}
-                    className="text-[10px] px-2 py-1.5 rounded bg-white hover:bg-indigo-50 text-slate-700 hover:text-indigo-700 border border-slate-200 font-semibold"
-                  >
-                    Tomorrow 9:30 AM
-                  </button>
-                </div>
-              </div>
-            </div>
+          {/* Approval note: scheduling happens after an owner or admin approves the post. */}
+          <div className="p-3.5 rounded-lg bg-slate-50 border border-slate-200 text-[11px] text-slate-600 leading-relaxed">
+            <span className="font-semibold text-slate-800 flex items-center gap-1.5 mb-1">
+              <Calendar className="w-3.5 h-3.5 text-indigo-600" />
+              How publishing works
+            </span>
+            Submit the post for approval. After an owner or admin approves it, you choose when it is scheduled or
+            published. Nothing goes out without that approval.
           </div>
 
           {/* Submission Action Bar */}
@@ -584,15 +530,9 @@ export const PostComposer: React.FC<PostComposerProps> = ({
               Save Draft
             </Button>
 
-            <div className="flex items-center gap-2">
-              <Button variant="outline" size="md" type="button" onClick={() => handleSavePost('PUBLISHED')} disabled={isSubmitting || isOverLimit} icon={<Send className="w-3.5 h-3.5" />}>
-                Publish Immediately
-              </Button>
-
-              <Button variant="primary" size="md" type="button" onClick={() => handleSavePost('SCHEDULED')} loading={isSubmitting} disabled={isOverLimit} icon={<Calendar className="w-3.5 h-3.5" />}>
-                Schedule Post
-              </Button>
-            </div>
+            <Button variant="primary" size="md" type="button" onClick={() => handleSavePost('SUBMIT')} loading={isSubmitting} disabled={isOverLimit} icon={<Send className="w-3.5 h-3.5" />}>
+              Submit for Approval
+            </Button>
           </div>
         </div>
 
