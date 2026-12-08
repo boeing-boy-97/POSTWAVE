@@ -19,7 +19,7 @@ Use this when sign-in fails in production. Work top to bottom and stop at the fi
 - `502` or `503`: the Render host is down, asleep, or the hostname is wrong.
 - JSON 404 `NOT_FOUND` from the app: Render is running an old build. Go to step 2.
 
-## Step 2: Render service (`postwave-ai-backend`)
+## Step 2: Render service (`post-ai-kuip`)
 
 1. The backend service URL is `https://post-ai-kuip.onrender.com` (confirmed by the owner, 2026-12-08). If it changes,
    update the `/api/(.*)` destination in both `frontend/vercel.json` and `vercel.json`.
