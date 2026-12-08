@@ -75,6 +75,13 @@ class Settings(BaseSettings):
     threads_app_secret: str = ""
     threads_redirect_uri: str = ""
 
+    # Optional LinkedIn app (Share on LinkedIn and Sign In with OpenID Connect products). Without both values the
+    # LinkedIn connector is not registered and the UI shows "not configured". The redirect URI, when set, must match
+    # one entry in the LinkedIn app's Auth settings.
+    linkedin_client_id: str = ""
+    linkedin_client_secret: str = ""
+    linkedin_redirect_uri: str = ""
+
     # Optional Google sign-in (OpenID Connect, server-side). Without both values the "Continue with
     # Google" option is hidden. Redirect URI to register in Google Cloud:
     #   <PUBLIC_API_URL>/api/auth/google/callback
@@ -168,6 +175,12 @@ class Settings(BaseSettings):
     def _threads_pair(self) -> Settings:
         if bool(self.threads_app_id) != bool(self.threads_app_secret):
             raise ValueError("THREADS_APP_ID and THREADS_APP_SECRET must be set together.")
+        return self
+
+    @model_validator(mode="after")
+    def _linkedin_pair(self) -> Settings:
+        if bool(self.linkedin_client_id) != bool(self.linkedin_client_secret):
+            raise ValueError("LINKEDIN_CLIENT_ID and LINKEDIN_CLIENT_SECRET must be set together.")
         return self
 
     @model_validator(mode="after")

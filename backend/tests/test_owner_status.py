@@ -115,9 +115,10 @@ def test_derivation_rules_without_http():
     rows = {p["platform"]: p for p in provider_statuses(settings, {"FACEBOOK"}, redirect_uri_for)}
     assert rows["FACEBOOK"]["state"] == UNVERIFIED  # credentials, connector, no declared state
     assert rows["INSTAGRAM"]["state"] == NOT_CONFIGURED
-    assert rows["LINKEDIN"]["state"] == NOT_IMPLEMENTED
+    # LinkedIn has a connector with its own credential fields now, so without them it is NOT_CONFIGURED.
+    assert rows["LINKEDIN"]["state"] == NOT_CONFIGURED
     assert rows["FACEBOOK"]["callback_url"].endswith("/api/oauth/facebook/callback")
-    assert rows["LINKEDIN"]["callback_url"] is None
+    assert rows["LINKEDIN"]["callback_url"].endswith("/api/oauth/linkedin/callback")
 
 
 def test_declared_state_applies_only_when_credentials_and_connector_exist():

@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from app.core.config import get_settings
 from app.integrations.instagram.connector import InstagramBusinessConnector
+from app.integrations.linkedin.connector import LinkedInConnector
 from app.integrations.meta.facebook import FacebookPagesConnector
 from app.integrations.registry import get_connector, register_connector
 from app.integrations.threads.connector import ThreadsConnector
@@ -44,4 +45,11 @@ def register_configured_connectors() -> list[str]:
         if get_connector("THREADS") is None:
             register_connector(ThreadsConnector(app_id=settings.threads_app_id, app_secret=settings.threads_app_secret))
         registered.append("THREADS")
+    # LinkedIn has its own client id and secret, separate from every Meta app.
+    if settings.linkedin_client_id and settings.linkedin_client_secret:
+        if get_connector("LINKEDIN") is None:
+            register_connector(
+                LinkedInConnector(client_id=settings.linkedin_client_id, client_secret=settings.linkedin_client_secret)
+            )
+        registered.append("LINKEDIN")
     return registered

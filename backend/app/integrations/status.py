@@ -25,6 +25,7 @@ from typing import Any
 from app.core.config import Settings
 from app.domain.enums import Platform
 from app.integrations.instagram.connector import REQUIRED_PERMISSIONS as INSTAGRAM_PERMISSIONS
+from app.integrations.linkedin.connector import REQUIRED_SCOPES as LINKEDIN_PERMISSIONS
 from app.integrations.meta.facebook import REQUESTED_SCOPES as FACEBOOK_SCOPES
 from app.integrations.threads.connector import REQUIRED_PERMISSIONS as THREADS_PERMISSIONS
 
@@ -69,7 +70,15 @@ SPECS: tuple[ProviderSpec, ...] = (
         "Professional accounts only. Single JPEG image or single video. Carousels are not implemented. "
         "No live verification yet.",
     ),
-    ProviderSpec(Platform.LINKEDIN, "LinkedIn", (), (), "No connector."),
+    ProviderSpec(
+        Platform.LINKEDIN,
+        "LinkedIn",
+        ("linkedin_client_id", "linkedin_client_secret"),
+        tuple(LINKEDIN_PERMISSIONS),
+        "Text posts to the member's own feed only. Up to 3000 characters. Images, video, and company pages are not "
+        "implemented. Access tokens last 60 days and cannot be refreshed, so members reconnect when they expire. "
+        "Requires the Share on LinkedIn and Sign In with OpenID Connect products. No live verification yet.",
+    ),
     ProviderSpec(Platform.YOUTUBE, "YouTube", (), (), "No connector."),
     ProviderSpec(Platform.TIKTOK, "TikTok", (), (), "No connector."),
     ProviderSpec(Platform.X, "X (Twitter)", (), (), "No connector."),

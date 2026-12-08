@@ -244,6 +244,8 @@ def _settings(**overrides):
         instagram_graph_version="v27.0",
         threads_app_id="",
         threads_app_secret="",
+        linkedin_client_id="",
+        linkedin_client_secret="",
         provider_review_status="",
         public_api_url="https://api.example.com",
     )
