@@ -1,0 +1,97 @@
+"""Runtime configuration.
+
+Every secret is required and validated at startup. There are no fallback values:
+if a secret is missing or too weak, the process refuses to start.
+"""
+
+from __future__ import annotations
+
+from functools import lru_cache
+
+from pydantic import field_validator, model_validator
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+
+    app_env: str = "development"
+
+    # PostgreSQL only. Example: postgresql+psycopg://user:pass@host:5432/dbname
+    database_url: str
+
+    # HS256 signing secret for session tokens. Minimum 32 characters.
+    jwt_secret: str
+    jwt_expires_minutes: int = 60 * 24 * 7
+
+    # Token encryption keys. Format: "<key_id>:<64 hex chars>[,<key_id>:<64 hex chars>...]"
+    # Old keys stay listed while data encrypted with them still exists (rotation).
+    encryption_keys: str
+    encryption_active_key_id: str
+
+    frontend_url: str = "http://localhost:5173"
+    public_api_url: str = "http://localhost:8000"
+
+    oauth_state_ttl_seconds: int = 600
+
+    worker_lease_seconds: int = 300
+    worker_max_attempts: int = 5
+    worker_poll_seconds: float = 5.0
+
+    # Optional: directory with the built frontend (index.html). Served by FastAPI when set.
+    serve_frontend_dir: str = ""
+
+    @field_validator("database_url")
+    @classmethod
+    def _require_postgres(cls, value: str) -> str:
+        if not value.startswith("postgresql"):
+            raise ValueError(
+                "DATABASE_URL must be a PostgreSQL URL (postgresql+psycopg://...). SQLite is not supported."
+            )
+        return value
+
+    @field_validator("jwt_secret")
+    @classmethod
+    def _require_strong_jwt_secret(cls, value: str) -> str:
+        if len(value) < 32:
+            raise ValueError("JWT_SECRET must be at least 32 characters.")
+        return value
+
+    @property
+    def encryption_key_map(self) -> dict[str, bytes]:
+        keys: dict[str, bytes] = {}
+        for entry in self.encryption_keys.split(","):
+            entry = entry.strip()
+            if not entry:
+                continue
+            if ":" not in entry:
+                raise ValueError("ENCRYPTION_KEYS entries must look like '<key_id>:<64 hex chars>'.")
+            key_id, hex_key = entry.split(":", 1)
+            key_id = key_id.strip()
+            try:
+                raw = bytes.fromhex(hex_key.strip())
+            except ValueError as exc:
+                raise ValueError(f"Encryption key '{key_id}' is not valid hex.") from exc
+            if len(raw) != 32:
+                raise ValueError(f"Encryption key '{key_id}' must decode to exactly 32 bytes (64 hex chars).")
+            if key_id in keys:
+                raise ValueError(f"Duplicate encryption key id '{key_id}'.")
+            keys[key_id] = raw
+        if not keys:
+            raise ValueError("ENCRYPTION_KEYS must contain at least one key.")
+        return keys
+
+    @model_validator(mode="after")
+    def _active_key_present(self) -> Settings:
+        if self.encryption_active_key_id not in self.encryption_key_map:
+            raise ValueError("ENCRYPTION_ACTIVE_KEY_ID must match one of the ids in ENCRYPTION_KEYS.")
+        return self
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()
+
+
+def reset_settings_cache() -> None:
+    get_settings.cache_clear()

@@ -1,17 +1,48 @@
+# Render blueprint. The API and the publishing worker are separate always-on services.
+# The worker is required: scheduled posts are only published while it is running.
+# Free instances sleep and cannot run a background worker, so use paid plans for both services.
 services:
   - type: web
-    name: postwave-ai
-    env: docker
-    dockerfilePath: Dockerfile
-    plan: free
+    name: postwave-ai-backend
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    dockerCommand: sh -c "alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port $PORT --proxy-headers"
+    plan: starter
+    healthCheckPath: /api/health
     envVars:
-      - key: PORT
-        value: 4000
-      - key: NODE_ENV
+      - key: APP_ENV
         value: production
+      - key: DATABASE_URL
+        sync: false # postgresql+psycopg://... (Supabase pooler or direct connection string)
       - key: JWT_SECRET
         generateValue: true
-      - key: ENCRYPTION_KEY
-        generateValue: true
+      - key: ENCRYPTION_KEYS
+        sync: false # "k1:<64 hex>" - generate with: openssl rand -hex 32
+      - key: ENCRYPTION_ACTIVE_KEY_ID
+        value: k1
+      - key: FRONTEND_URL
+        sync: false # https://your-app.vercel.app
+      - key: PUBLIC_API_URL
+        sync: false # https://your-app.vercel.app (OAuth redirects go through the Vercel rewrite)
+
+  - type: worker
+    name: postwave-ai-worker
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    dockerCommand: python -m app.workers
+    plan: starter
+    envVars:
+      - key: APP_ENV
+        value: production
       - key: DATABASE_URL
-        value: file:./dev.db
+        sync: false
+      - key: JWT_SECRET
+        sync: false # must match the web service
+      - key: ENCRYPTION_KEYS
+        sync: false # must match the web service
+      - key: ENCRYPTION_ACTIVE_KEY_ID
+        value: k1
+      - key: FRONTEND_URL
+        sync: false
+      - key: PUBLIC_API_URL
+        sync: false
