@@ -105,6 +105,7 @@ class PostCreateIn(BaseModel):
     account_ids: list[str] = Field(min_length=1, max_length=20)
     timezone: str = Field(default="UTC", max_length=64)
     media_url: str | None = Field(default=None, max_length=2048)
+    platform_bodies: dict[str, str] | None = Field(default=None, max_length=10)
 
     @field_validator("timezone")
     @classmethod
@@ -116,6 +117,7 @@ class PostEditIn(BaseModel):
     body: str = Field(min_length=1, max_length=10_000)
     account_ids: list[str] = Field(min_length=1, max_length=20)
     media_url: str | None = Field(default=None, max_length=2048)
+    platform_bodies: dict[str, str] | None = Field(default=None, max_length=10)
 
 
 class VersionOut(_Out):
@@ -133,6 +135,7 @@ class PostOut(BaseModel):
     target_account_ids: list[str]
     media_url: str | None
     media_type: str | None
+    platform_bodies: dict[str, str] | None = None
     latest_version_number: int
     approved_version_number: int | None
     scheduled_at: datetime | None

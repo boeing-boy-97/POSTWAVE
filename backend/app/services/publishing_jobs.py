@@ -16,7 +16,7 @@ from sqlalchemy.orm import Session
 
 from app.core.errors import Conflict, NotFound, Unprocessable
 from app.domain.enums import AccountStatus, AttemptOutcome, JobStatus, Role
-from app.domain.platform_rules import validate_for_platform
+from app.domain.platform_rules import body_for_platform, captions_of, validate_for_platform
 from app.models import ContentPost, ContentVersion, PublishingAttempt, PublishingJob, SocialAccount
 from app.models.base import new_id
 from app.publishing.finalize import finalize_post
@@ -64,7 +64,11 @@ def ensure_jobs_for_version(
                 f"Account {account.handle or account.display_name} is not connected. Reconnect it before publishing.",
                 code="ACCOUNT_NOT_CONNECTED",
             )
-        validate_for_platform(account.platform, version.body, version.media_type)
+        validate_for_platform(
+            account.platform,
+            body_for_platform(version.body, captions_of(version.platform_bodies), account.platform),
+            version.media_type,
+        )
 
         key = idempotency_key(post.id, version.version_number, account_id)
         job = db.scalar(select(PublishingJob).where(PublishingJob.idempotency_key == key))

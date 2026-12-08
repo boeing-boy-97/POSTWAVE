@@ -26,6 +26,7 @@ from sqlalchemy.orm import Session
 from app.core.config import get_settings
 from app.core.time import utcnow
 from app.domain.enums import AccountStatus, AttemptOutcome, JobStatus, PostStatus, Role
+from app.domain.platform_rules import body_for_platform, captions_of
 from app.domain.post_state import apply_transition
 from app.integrations.base import (
     Connector,
@@ -431,7 +432,7 @@ def _publish(
             token,
             account.provider_account_id,
             PublishRequest(
-                body=version.body,
+                body=body_for_platform(version.body, captions_of(version.platform_bodies), account.platform),
                 idempotency_key=job.idempotency_key,
                 media_url=version.media_url,
                 media_type=version.media_type,

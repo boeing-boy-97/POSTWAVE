@@ -252,8 +252,11 @@ export const api = {
     timezone?: string;
     submit?: boolean;
     mediaUrl?: string | null;
+    /** Optional caption per backend platform key (e.g. { X: "..." }). Omitted destinations use `content`. */
+    platformBodies?: Record<string, string>;
   }) {
     const wsId = await workspaceId();
+    const hasCaptions = !!payload.platformBodies && Object.keys(payload.platformBodies).length > 0;
     const created = await request(
       `/workspaces/${wsId}/posts`,
       json({
@@ -261,6 +264,7 @@ export const api = {
         account_ids: payload.accountIds,
         timezone: payload.timezone || 'UTC',
         media_url: payload.mediaUrl || null,
+        ...(hasCaptions ? { platform_bodies: payload.platformBodies } : {}),
       }),
       'Failed to create post',
     );

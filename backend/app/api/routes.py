@@ -167,6 +167,7 @@ def _post_out(db: Session, post: ContentPost) -> PostOut:
         target_account_ids=json.loads(version.target_account_ids),
         media_url=version.media_url,
         media_type=version.media_type,
+        platform_bodies=json.loads(version.platform_bodies) if version.platform_bodies else None,
         latest_version_number=post.latest_version_number,
         approved_version_number=post.approved_version_number,
         scheduled_at=post.scheduled_at,
@@ -198,6 +199,7 @@ def create_post(workspace_id: str, body: PostCreateIn, user: User = CurrentUser,
         account_ids=body.account_ids,
         timezone=body.timezone,
         media_url=body.media_url,
+        platform_bodies=body.platform_bodies,
     )
     return _post_out(db, post)
 
@@ -219,6 +221,7 @@ def edit_post(
         body=body.body,
         account_ids=body.account_ids,
         media_url=body.media_url,
+        platform_bodies=body.platform_bodies,
     )
     return _post_out(db, post)
 

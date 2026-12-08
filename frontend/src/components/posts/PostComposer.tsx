@@ -33,6 +33,7 @@ import {
   Pin,
   MessageSquare
 } from 'lucide-react';
+import { captionsForSelection } from '../../lib/platformCaptions';
 import { api } from '../../lib/api';
 import { publishEligibilityProblem } from '../../lib/accountMessages';
 import { useToast } from '../ui/Toast';
@@ -228,13 +229,14 @@ export const PostComposer: React.FC<PostComposerProps> = ({
 
     setIsSubmitting(true);
     try {
-      // The post model stores one body and its target accounts. Platform variants and media are not stored yet.
+      // Each selected destination gets its own caption when one was written; the rest use the master text.
       await api.createPost({
         accountIds: selectedAccountIds,
         content: masterContent || activeText,
         timezone,
         submit: action === 'SUBMIT',
         mediaUrl: attachedMediaUrl,
+        platformBodies: captionsForSelection(platformVariants, selectedPlatforms),
       });
 
       if (action === 'SUBMIT') {
