@@ -28,6 +28,12 @@ services:
         sync: false # optional: Facebook Pages connector is registered only when both Meta values are set
       - key: META_APP_SECRET
         sync: false # server-side only; never shown to the frontend
+      - key: INSTAGRAM_APP_ID
+        sync: false # optional: Instagram connector is registered only when both Instagram values are set
+      - key: INSTAGRAM_APP_SECRET
+        sync: false # server-side only; never shown to the frontend
+      - key: INSTAGRAM_REDIRECT_URI
+        sync: false # optional; defaults to <PUBLIC_API_URL>/api/oauth/instagram/callback
       - key: GOOGLE_CLIENT_ID
         sync: false # optional: "Continue with Google" appears only when both Google values are set
       - key: GOOGLE_CLIENT_SECRET
@@ -59,4 +65,10 @@ services:
       - key: META_APP_ID
         sync: false # must match the web service; the worker publishes to Meta
       - key: META_APP_SECRET
+        sync: false # must match the web service
+      - key: INSTAGRAM_APP_ID
+        sync: false # must match the web service; the worker publishes to Instagram
+      - key: INSTAGRAM_APP_SECRET
+        sync: false # must match the web service
+      - key: INSTAGRAM_REDIRECT_URI
         sync: false # must match the web service
