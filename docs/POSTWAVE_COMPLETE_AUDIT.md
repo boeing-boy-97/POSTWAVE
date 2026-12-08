@@ -254,3 +254,15 @@ clean. Frontend 21/21, build passes, `tsc` passes.
 
 Not done in Stage 2: a Render alert on the health endpoint, the worker's own Render health check (it
 serves no HTTP), and a full history secret scan.
+
+## 9. Stage 3 results (provider status and owner page)
+
+- **Backend.** `GET /api/platform-owner/providers` for owners listed in `PLATFORM_OWNER_EMAILS`.
+  Derived states: `NOT_IMPLEMENTED`, `NOT_CONFIGURED`, `NOT_REGISTERED`, `UNVERIFIED`, and declared
+  review states from `PROVIDER_REVIEW_STATUS`. No secret values in the response.
+- **Frontend.** "Provider Setup" tab, shown only when the server accepts the user as an owner. Uses the
+  existing Badge and layout classes. No CSS files changed.
+- **Not implemented:** connection test results and last-verification timestamps (both shown as "Not measured").
+- **Docs:** `docs/PROVIDER_STATUS.md`. Environment variables added to `render.yaml` and `backend/.env.example`.
+- **Tests (mock, no network):** 10 backend tests in `test_owner_status.py`. 3 frontend unit tests in
+  `providerStatus.test.ts`.

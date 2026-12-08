@@ -39,6 +39,11 @@ class Settings(BaseSettings):
     worker_poll_seconds: float = 5.0
     # The health endpoint reports the worker as stale when its last heartbeat is older than this.
     worker_stale_seconds: int = 120
+    # Comma-separated emails allowed to open the owner-only provider status page. Empty means nobody.
+    platform_owner_emails: str = ""
+    # JSON object mapping platform to a review state the owner has declared, e.g.
+    # {"FACEBOOK": "READY_FOR_TESTING"}. Values must be one of the review states in app.integrations.status.
+    provider_review_status: str = ""
 
     # Optional: directory with the built frontend (index.html). Served by FastAPI when set.
     serve_frontend_dir: str = ""
@@ -126,6 +131,13 @@ class Settings(BaseSettings):
     def _active_key_present(self) -> Settings:
         if self.encryption_active_key_id not in self.encryption_key_map:
             raise ValueError("ENCRYPTION_ACTIVE_KEY_ID must match one of the ids in ENCRYPTION_KEYS.")
+        return self
+
+    @model_validator(mode="after")
+    def _provider_review_status(self) -> Settings:
+        from app.integrations.status import parse_review_status
+
+        parse_review_status(self.provider_review_status)  # raises ValueError on invalid config
         return self
 
     @model_validator(mode="after")

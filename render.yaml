@@ -38,6 +38,10 @@ services:
         sync: false # optional: "Continue with Google" appears only when both Google values are set
       - key: GOOGLE_CLIENT_SECRET
         sync: false # optional: required with GOOGLE_CLIENT_ID; server-side only
+      - key: PLATFORM_OWNER_EMAILS
+        sync: false # comma-separated emails allowed to open the owner-only Provider Setup page
+      - key: PROVIDER_REVIEW_STATUS
+        sync: false # optional JSON, e.g. {"FACEBOOK": "READY_FOR_TESTING"}; see docs/PROVIDER_STATUS.md
       - key: FIREBASE_PROJECT_ID
         value: gen-lang-client-0791330230 # public Firebase project id; web sign-in verifies ID tokens against it
 

@@ -183,6 +183,11 @@ export const api = {
   },
 
   /** Which platforms the server can connect right now. Connectable is empty until credentials exist. */
+  /** Owner-only. Resolves for platform owners; rejects with a 403 for everyone else. */
+  async getProviderStatus(): Promise<{ providers: any[]; generated_at: string }> {
+    return request('/platform-owner/providers', {}, 'Failed to load provider status');
+  },
+
   async getPlatforms(): Promise<{ all: string[]; connectable: string[] }> {
     return request('/platforms', {}, 'Failed to load platforms');
   },

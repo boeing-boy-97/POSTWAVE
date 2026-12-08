@@ -14,6 +14,7 @@ from app.api.firebase_auth import router as firebase_auth_router
 from app.api.google_auth import router as google_auth_router
 from app.api.library import router as library_router
 from app.api.oauth import router as oauth_router
+from app.api.owner import router as owner_router
 from app.api.routes import router as api_router
 from app.core.config import get_settings
 from app.core.errors import NotFound, register_error_handlers
@@ -50,6 +51,7 @@ def create_app() -> FastAPI:
     app.include_router(api_router)
     app.include_router(library_router)
     app.include_router(oauth_router)
+    app.include_router(owner_router)
     app.include_router(google_auth_router)
     app.include_router(firebase_auth_router)
 
