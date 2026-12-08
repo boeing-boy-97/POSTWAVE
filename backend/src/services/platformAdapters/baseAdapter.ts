@@ -22,3 +22,14 @@ export interface SocialPlatformAdapter {
   ): Promise<PublishResult>;
   validatePayload(content: string, options?: PublishOptions): { valid: boolean; error?: string };
 }
+
+/**
+ * Explicit "not available" result. Used wherever a real provider call is not
+ * possible yet. Never return a success or a generated post ID from this path.
+ */
+export function publishUnavailable(platform: string, reason: string): PublishResult {
+  return {
+    success: false,
+    error: `${platform} publishing is not available: ${reason}`,
+  };
+}

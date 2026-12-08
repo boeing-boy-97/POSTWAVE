@@ -55,8 +55,8 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
     },
     {
       label: 'Total Audience Reach',
-      value: (analytics?.totalReach || 0).toLocaleString(),
-      subtext: 'Actual impressions',
+      value: analytics?.totalReach ? analytics.totalReach.toLocaleString() : 'No data',
+      subtext: analytics?.totalReach ? 'From collected provider data' : 'No provider analytics collected yet',
       icon: Eye,
       color: 'text-indigo-600',
     },

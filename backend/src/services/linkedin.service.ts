@@ -120,10 +120,9 @@ export class LinkedInService {
       }
     }
 
-    logger.info('Executing LinkedIn publishing pipeline for account %s (Dev/Direct Mode)', platformAccountId);
     return {
-      success: true,
-      platformPostId: `urn:li:share:${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
+      success: false,
+      error: 'LinkedIn publishing is not available: LinkedIn client credentials are not configured',
     };
   }
 }

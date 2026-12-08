@@ -1,5 +1,5 @@
 import axios from 'axios';
-import { SocialPlatformAdapter, PublishOptions, PublishResult } from './baseAdapter';
+import { SocialPlatformAdapter, PublishOptions, PublishResult, publishUnavailable } from './baseAdapter';
 import { config } from '../../config';
 import { logger } from '../../utils/logger';
 
@@ -50,10 +50,7 @@ export class InstagramAdapter implements SocialPlatformAdapter {
       }
     }
 
-    // Direct mode execution
-    const postId = `ig_${Date.now()}_${Math.random().toString(36).substring(2, 8)}`;
-    logger.info('Published to Instagram (@%s) -> Post ID: %s', platformAccountId, postId);
-    return { success: true, platformPostId: postId };
+    return publishUnavailable('INSTAGRAM', 'Meta app credentials (INSTAGRAM_APP_ID / INSTAGRAM_APP_SECRET) are not configured');
   }
 }
 

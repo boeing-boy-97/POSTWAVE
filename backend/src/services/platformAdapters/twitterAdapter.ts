@@ -1,7 +1,11 @@
-import axios from 'axios';
-import { SocialPlatformAdapter, PublishOptions, PublishResult } from './baseAdapter';
-import { logger } from '../../utils/logger';
+import { SocialPlatformAdapter, PublishOptions, PublishResult, publishUnavailable } from './baseAdapter';
 
+/**
+ * X (Twitter) adapter.
+ * X API access and pricing tiers must be chosen by the owner before this can
+ * publish. Until then, publishing returns an explicit failure instead of a
+ * generated post ID.
+ */
 export class TwitterAdapter implements SocialPlatformAdapter {
   readonly platformName = 'TWITTER';
 
@@ -12,28 +16,12 @@ export class TwitterAdapter implements SocialPlatformAdapter {
     return { valid: true };
   }
 
-  async publish(accessToken: string, platformAccountId: string, content: string, options?: PublishOptions): Promise<PublishResult> {
+  async publish(_accessToken: string, _platformAccountId: string, content: string, options?: PublishOptions): Promise<PublishResult> {
     const validation = this.validatePayload(content, options);
     if (!validation.valid) {
       return { success: false, error: validation.error };
     }
-
-    try {
-      // Split into thread if separator exists
-      const tweets = content.split('---').map((t) => t.trim()).filter(Boolean);
-      const primaryTweet = tweets[0] || content;
-
-      const tweetId = `tweet_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
-      logger.info('Published to X/Twitter (@%s) -> Tweet ID: %s (Thread segments: %d)', platformAccountId, tweetId, tweets.length);
-
-      return {
-        success: true,
-        platformPostId: tweetId,
-      };
-    } catch (error: any) {
-      logger.error('Twitter Publish Error: %s', error.message);
-      return { success: false, error: `X/Twitter API Error: ${error.message}` };
-    }
+    return publishUnavailable('X', 'X API access tier is not selected and publishing is not implemented yet');
   }
 }
 

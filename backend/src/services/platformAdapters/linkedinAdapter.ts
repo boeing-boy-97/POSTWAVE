@@ -1,5 +1,5 @@
 import axios from 'axios';
-import { SocialPlatformAdapter, PublishOptions, PublishResult } from './baseAdapter';
+import { SocialPlatformAdapter, PublishOptions, PublishResult, publishUnavailable } from './baseAdapter';
 import { config } from '../../config';
 import { logger } from '../../utils/logger';
 
@@ -65,9 +65,7 @@ export class LinkedInAdapter implements SocialPlatformAdapter {
       }
     }
 
-    const shareUrn = `urn:li:share:${Date.now()}_${Math.random().toString(36).substring(2, 6)}`;
-    logger.info('Published to LinkedIn (%s) -> Share URN: %s', platformAccountId, shareUrn);
-    return { success: true, platformPostId: shareUrn };
+    return publishUnavailable('LINKEDIN', 'LinkedIn client credentials are not configured');
   }
 }
 

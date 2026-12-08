@@ -128,22 +128,8 @@ export async function processPublishJob(
           },
         });
 
-        await prisma.analytics.create({
-          data: {
-            postId: post.id,
-            userId: post.userId,
-            accountId: account.id,
-            platform: account.platform,
-            impressions: Math.floor(Math.random() * 2200) + 1400,
-            reach: Math.floor(Math.random() * 1800) + 1100,
-            likes: Math.floor(Math.random() * 150) + 40,
-            comments: Math.floor(Math.random() * 22) + 6,
-            shares: Math.floor(Math.random() * 16) + 3,
-            clicks: Math.floor(Math.random() * 55) + 12,
-            engagementRate: 7.8,
-            recordedAt: new Date(),
-          },
-        });
+        // Analytics are NOT synthesized here. Real provider metrics are collected
+        // by the analytics collector from the platform API (not implemented yet).
 
         targetResults[account.platform] = { success: true, platformPostId: result.platformPostId };
       } else {

@@ -1,4 +1,4 @@
-import { SocialPlatformAdapter, PublishOptions, PublishResult } from './baseAdapter';
+import { SocialPlatformAdapter, PublishOptions, PublishResult, publishUnavailable } from './baseAdapter';
 import { logger } from '../../utils/logger';
 
 export class YouTubeAdapter implements SocialPlatformAdapter {
@@ -17,13 +17,8 @@ export class YouTubeAdapter implements SocialPlatformAdapter {
       return { success: false, error: validation.error };
     }
 
-    const postId = `yt_comm_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`;
-    logger.info('Published to YouTube Channel (%s) -> Post ID: %s', platformAccountId, postId);
-
-    return {
-      success: true,
-      platformPostId: postId,
-    };
+    logger.warn('YouTube publish requested for channel %s but YouTube publishing is not implemented yet', platformAccountId);
+    return publishUnavailable('YOUTUBE', 'YouTube upload and community posting are not implemented yet (Phase 4)');
   }
 }
 

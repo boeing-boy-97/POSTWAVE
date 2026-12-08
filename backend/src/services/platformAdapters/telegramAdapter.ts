@@ -1,6 +1,9 @@
-import { SocialPlatformAdapter, PublishOptions, PublishResult } from './baseAdapter';
-import { logger } from '../../utils/logger';
+import { SocialPlatformAdapter, PublishOptions, PublishResult, publishUnavailable } from './baseAdapter';
 
+/**
+ * Telegram, Discord and Reddit adapters are not part of the v1 social publishing
+ * scope. They return explicit failures rather than generated IDs.
+ */
 export class TelegramAdapter implements SocialPlatformAdapter {
   readonly platformName = 'TELEGRAM';
 
@@ -11,15 +14,12 @@ export class TelegramAdapter implements SocialPlatformAdapter {
     return { valid: true };
   }
 
-  async publish(accessToken: string, platformAccountId: string, content: string, options?: PublishOptions): Promise<PublishResult> {
+  async publish(_accessToken: string, _platformAccountId: string, content: string, options?: PublishOptions): Promise<PublishResult> {
     const validation = this.validatePayload(content, options);
     if (!validation.valid) {
       return { success: false, error: validation.error };
     }
-
-    const msgId = `tg_msg_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`;
-    logger.info('Published to Telegram Channel (%s) -> Message ID: %s', platformAccountId, msgId);
-    return { success: true, platformPostId: msgId };
+    return publishUnavailable('TELEGRAM', 'Telegram channel publishing is not implemented yet');
   }
 }
 
@@ -33,15 +33,12 @@ export class DiscordAdapter implements SocialPlatformAdapter {
     return { valid: true };
   }
 
-  async publish(accessToken: string, platformAccountId: string, content: string, options?: PublishOptions): Promise<PublishResult> {
+  async publish(_accessToken: string, _platformAccountId: string, content: string, options?: PublishOptions): Promise<PublishResult> {
     const validation = this.validatePayload(content, options);
     if (!validation.valid) {
       return { success: false, error: validation.error };
     }
-
-    const webhookPostId = `disc_wh_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`;
-    logger.info('Dispatched to Discord Webhook Channel (%s) -> ID: %s', platformAccountId, webhookPostId);
-    return { success: true, platformPostId: webhookPostId };
+    return publishUnavailable('DISCORD', 'Discord publishing is outside the v1 platform scope');
   }
 }
 
@@ -55,10 +52,12 @@ export class RedditAdapter implements SocialPlatformAdapter {
     return { valid: true };
   }
 
-  async publish(accessToken: string, platformAccountId: string, content: string, options?: PublishOptions): Promise<PublishResult> {
-    const submissionId = `t3_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`;
-    logger.info('Submitted to Subreddit r/%s -> Submission ID: %s', platformAccountId, submissionId);
-    return { success: true, platformPostId: submissionId };
+  async publish(_accessToken: string, _platformAccountId: string, content: string, options?: PublishOptions): Promise<PublishResult> {
+    const validation = this.validatePayload(content, options);
+    if (!validation.valid) {
+      return { success: false, error: validation.error };
+    }
+    return publishUnavailable('REDDIT', 'Reddit publishing is outside the v1 platform scope');
   }
 }
 
