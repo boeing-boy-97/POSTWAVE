@@ -1,3 +1,7 @@
+> **Status note (2026-12-08):** this document may describe an earlier state. For the current audit,
+> see `docs/POSTWAVE_COMPLETE_AUDIT.md`. Statements about the publishing worker, Render blueprint,
+> and platform support may be out of date.
+
 # Login deploy checklist (postewave.vercel.app)
 
 Use this when sign-in fails in production. Work top to bottom and stop at the first failing step.

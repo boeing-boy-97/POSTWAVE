@@ -222,3 +222,35 @@ are in place.
 - Cloudinary credentials are needed for any media test against the real service.
 - Owner decisions still open: Bluesky and Mastodon scope (on hold), whether delegated access is
   wanted, and the plan model for usage limits.
+
+## 8. Stage 2 results (safety fixes)
+
+Branch `arena/00e268ae-post-ai`. Changes made:
+
+- **Worker heartbeat.** The publishing worker writes one `worker_heartbeats` row after each pass
+  (migration `b8c9d0e1f2a3`). Rows from workers unseen for a day are pruned. A heartbeat failure is
+  logged and never stops publishing.
+- **`GET /api/health/worker`** returns `ok`, `stale`, or `missing`, with the seconds since the last
+  heartbeat and the threshold (`WORKER_STALE_SECONDS`, default 120). It never returns worker ids.
+  Monitor this endpoint from outside Render. An alert is not configured by this change.
+- **Render blueprint.** `FIREBASE_PROJECT_ID` no longer has conflicting `value` and `sync` entries.
+  `GOOGLE_CLIENT_SECRET` on the API service now has an explicit `sync: false`.
+- **`backend/.env.example`.** The LinkedIn callback example now uses the `/api/oauth/` path. LinkedIn
+  itself is still not implemented.
+- **Older docs** (`POSTWAVE_FULL_AUDIT`, `POSTWAVE_PRODUCTION_AUDIT`, `REAL_WORLD_SETUP_GUIDE`,
+  `LOGIN_DEPLOY_CHECKLIST`) now carry a status note that points to this document.
+- **Secret scan.** `detect-secrets` on all tracked files (232 files). Findings reviewed by hand:
+  - Firebase web `apiKey` values in `firebase-applet-config.json` and `frontend/src/lib/firebase.ts`.
+    These identify the Firebase project and are public by design. Confirm that the Google Cloud key
+    has HTTP-referrer restrictions.
+  - A Google site-verification meta tag in `frontend/index.html`. Public.
+  - Test fixtures, placeholder passwords, and example values in tests, scripts, and legacy `backend/src`.
+  - No live server secret (provider app secret, Cloudinary secret, JWT key, encryption key) was found.
+  - Limit: the scan covers the working tree only, not git history.
+- **Frontend bundle.** Searched the production build for server secret names. None found.
+
+Results on this branch: backend 340 passed (332 baseline + 8 worker and health tests), ruff and mypy
+clean. Frontend 21/21, build passes, `tsc` passes.
+
+Not done in Stage 2: a Render alert on the health endpoint, the worker's own Render health check (it
+serves no HTTP), and a full history secret scan.
