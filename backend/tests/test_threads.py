@@ -246,6 +246,8 @@ def _settings(**overrides):
         threads_app_secret="",
         linkedin_client_id="",
         linkedin_client_secret="",
+        x_client_id="",
+        x_client_secret="",
         provider_review_status="",
         public_api_url="https://api.example.com",
     )

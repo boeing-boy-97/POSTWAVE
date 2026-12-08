@@ -82,6 +82,12 @@ class Settings(BaseSettings):
     linkedin_client_secret: str = ""
     linkedin_redirect_uri: str = ""
 
+    # Optional X (Twitter) API app, OAuth 2.0 with PKCE. Pay-per-use: the owner must fund the app in the X Developer
+    # Console. Without both values the X connector is not registered and the UI shows "not configured".
+    x_client_id: str = ""
+    x_client_secret: str = ""
+    x_redirect_uri: str = ""
+
     # Optional Google sign-in (OpenID Connect, server-side). Without both values the "Continue with
     # Google" option is hidden. Redirect URI to register in Google Cloud:
     #   <PUBLIC_API_URL>/api/auth/google/callback
@@ -181,6 +187,12 @@ class Settings(BaseSettings):
     def _linkedin_pair(self) -> Settings:
         if bool(self.linkedin_client_id) != bool(self.linkedin_client_secret):
             raise ValueError("LINKEDIN_CLIENT_ID and LINKEDIN_CLIENT_SECRET must be set together.")
+        return self
+
+    @model_validator(mode="after")
+    def _x_pair(self) -> Settings:
+        if bool(self.x_client_id) != bool(self.x_client_secret):
+            raise ValueError("X_CLIENT_ID and X_CLIENT_SECRET must be set together.")
         return self
 
     @model_validator(mode="after")

@@ -13,6 +13,7 @@ from app.integrations.linkedin.connector import LinkedInConnector
 from app.integrations.meta.facebook import FacebookPagesConnector
 from app.integrations.registry import get_connector, register_connector
 from app.integrations.threads.connector import ThreadsConnector
+from app.integrations.x.connector import XConnector
 
 
 def register_configured_connectors() -> list[str]:
@@ -52,4 +53,9 @@ def register_configured_connectors() -> list[str]:
                 LinkedInConnector(client_id=settings.linkedin_client_id, client_secret=settings.linkedin_client_secret)
             )
         registered.append("LINKEDIN")
+    # X has its own client id and secret (OAuth 2.0 user context). Pay-per-use billing applies once it is live.
+    if settings.x_client_id and settings.x_client_secret:
+        if get_connector("X") is None:
+            register_connector(XConnector(client_id=settings.x_client_id, client_secret=settings.x_client_secret))
+        registered.append("X")
     return registered
