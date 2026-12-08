@@ -10,7 +10,7 @@ from sqlalchemy import text
 from app.database.session import get_engine
 
 BACKEND = Path(__file__).resolve().parents[1]
-HEAD_REVISION = "f4a5b6c7d8e9"
+HEAD_REVISION = "a7b8c9d0e1f2"
 RLS_REVISION = "c1a2b3d4e5f6"
 PRE_RLS = "ae65df1fa9f8"
 
@@ -73,3 +73,14 @@ def test_downgrade_then_upgrade_round_trips_cleanly():
         assert conn.execute(text("SELECT count(*) FROM pg_policies WHERE schemaname = 'public'")).scalar_one() == 0
     command.upgrade(cfg, "head")
     assert _policy_count() > 0
+
+
+def test_platform_check_constraint_lists_pinterest_and_threads():
+    with get_engine().connect() as conn:
+        definition = conn.execute(
+            text(
+                "SELECT pg_get_constraintdef(oid) FROM pg_constraint "
+                "WHERE conname = 'ck_social_accounts_platform_valid'"
+            )
+        ).scalar_one()
+    assert "PINTEREST" in definition and "THREADS" in definition and "BLUESKY" in definition
