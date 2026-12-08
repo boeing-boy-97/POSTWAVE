@@ -26,6 +26,7 @@ from app.core.config import Settings
 from app.domain.enums import Platform
 from app.integrations.instagram.connector import REQUIRED_PERMISSIONS as INSTAGRAM_PERMISSIONS
 from app.integrations.meta.facebook import REQUESTED_SCOPES as FACEBOOK_SCOPES
+from app.integrations.threads.connector import REQUIRED_PERMISSIONS as THREADS_PERMISSIONS
 
 NOT_IMPLEMENTED = "NOT_IMPLEMENTED"
 NOT_CONFIGURED = "NOT_CONFIGURED"
@@ -75,7 +76,15 @@ SPECS: tuple[ProviderSpec, ...] = (
     ProviderSpec(Platform.BLUESKY, "Bluesky", (), (), "No connector. On hold."),
     ProviderSpec(Platform.MASTODON, "Mastodon", (), (), "No connector. On hold."),
     ProviderSpec(Platform.PINTEREST, "Pinterest", (), (), "No connector."),
-    ProviderSpec(Platform.THREADS, "Threads", (), (), "No connector."),
+    ProviderSpec(
+        Platform.THREADS,
+        "Threads",
+        ("threads_app_id", "threads_app_secret"),
+        tuple(THREADS_PERMISSIONS),
+        "Single text, image, or video post. Text is limited to 500 characters. Publishing to accounts other "
+        "than app testers needs App Review approval for threads_content_publish. Carousels, replies, and "
+        "insights are not implemented. No live verification yet.",
+    ),
 )
 
 

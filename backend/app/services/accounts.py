@@ -34,6 +34,9 @@ def redirect_uri_for(platform: str) -> str:
     if platform == Platform.INSTAGRAM and settings.instagram_redirect_uri:
         # Must match exactly one OAuth redirect URI registered in the Instagram app settings.
         return settings.instagram_redirect_uri
+    if platform == Platform.THREADS and settings.threads_redirect_uri:
+        # Must match exactly one of the valid OAuth redirect URIs in the Threads app settings.
+        return settings.threads_redirect_uri
     base = settings.public_api_url.rstrip("/")
     return f"{base}/api/oauth/{platform.lower()}/callback"
 
