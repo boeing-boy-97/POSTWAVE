@@ -10,6 +10,7 @@ import uuid
 
 from app.core.config import get_settings
 from app.database.session import session_factory, set_rls_system
+from app.integrations.meta.setup import register_configured_connectors
 from app.publishing.worker import run_once
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
@@ -18,6 +19,7 @@ logger = logging.getLogger("socialpilot.worker")
 
 def main() -> None:
     settings = get_settings()
+    register_configured_connectors()  # the worker publishes, so it needs the same connectors as the API
     worker_id = f"{socket.gethostname()}-{uuid.uuid4().hex[:8]}"[:64]
     stop = threading.Event()
 

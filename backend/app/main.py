@@ -20,6 +20,9 @@ from app.database.session import get_engine
 
 def create_app() -> FastAPI:
     settings = get_settings()
+    from app.integrations.meta.setup import register_configured_connectors
+
+    register_configured_connectors()
     app = FastAPI(
         title="SocialPilot AI API",
         version="1.0.0",

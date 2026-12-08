@@ -47,6 +47,12 @@ class Settings(BaseSettings):
     ai_model: str = "gpt-4o-mini"
     ai_max_tokens: int = 800
 
+    # Optional Meta (Facebook Pages) app. Without both id and secret the Facebook connector is not
+    # registered and the UI shows "not configured". Secrets stay server-side.
+    meta_app_id: str = ""
+    meta_app_secret: str = ""
+    meta_graph_version: str = "v21.0"
+
     # Optional media storage. Without Cloudinary, uploads fail explicitly (no ephemeral local disk).
     cloudinary_cloud_name: str = ""
     cloudinary_api_key: str = ""
@@ -96,6 +102,12 @@ class Settings(BaseSettings):
     def _active_key_present(self) -> Settings:
         if self.encryption_active_key_id not in self.encryption_key_map:
             raise ValueError("ENCRYPTION_ACTIVE_KEY_ID must match one of the ids in ENCRYPTION_KEYS.")
+        return self
+
+    @model_validator(mode="after")
+    def _meta_pair(self) -> Settings:
+        if bool(self.meta_app_id) != bool(self.meta_app_secret):
+            raise ValueError("META_APP_ID and META_APP_SECRET must be set together.")
         return self
 
     @model_validator(mode="after")

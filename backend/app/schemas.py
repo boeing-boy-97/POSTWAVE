@@ -184,3 +184,32 @@ class AuditOut(_Out):
     entity_id: str
     metadata_json: str
     created_at: datetime
+
+
+class MetricSnapshotOut(_Out):
+    """One provider-sourced metric reading. `metric_value` is null unless availability is AVAILABLE."""
+
+    id: str
+    social_account_id: str
+    provider: str
+    provider_account_id: str
+    provider_post_id: str | None
+    metric_name: str
+    metric_value: int | None
+    availability: Literal["AVAILABLE", "UNAVAILABLE"]
+    unavailable_reason: str | None
+    source_endpoint: str
+    collected_at: datetime
+
+
+class NotificationOut(_Out):
+    id: str
+    workspace_id: str
+    kind: str
+    title: str
+    body: str
+    entity_type: str
+    entity_id: str
+    channel: Literal["in_app"]
+    created_at: datetime
+    read_at: datetime | None

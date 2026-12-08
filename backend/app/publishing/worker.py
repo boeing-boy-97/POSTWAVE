@@ -325,6 +325,7 @@ def process_job(db: Session, job: PublishingJob, now: datetime) -> None:
         token = _usable_access_token(db, account, connector, now)
     except ProviderAuthError as exc:
         account.status = AccountStatus.ACTION_REQUIRED
+        _notify_reconnect(db, account)
         account.last_error_code = ProviderAuthError.code
         _close(
             db,
@@ -340,6 +341,7 @@ def process_job(db: Session, job: PublishingJob, now: datetime) -> None:
         return
     except VaultError:
         account.status = AccountStatus.ACTION_REQUIRED
+        _notify_reconnect(db, account)
         account.last_error_code = "TOKEN_UNREADABLE"
         _close(
             db,
@@ -430,6 +432,7 @@ def _publish(
         )
     except ProviderAuthError as exc:
         account.status = AccountStatus.ACTION_REQUIRED
+        _notify_reconnect(db, account)
         account.last_error_code = exc.code
         _close(
             db,
@@ -567,3 +570,18 @@ def run_once(
         processed += 1
     purged = purge_expired_oauth_states(db, now)
     return {"promoted": promoted, "processed": processed, "purged_states": purged}
+
+
+def _notify_reconnect(db: Session, account: SocialAccount) -> None:
+    """Tell workspace approvers that an account needs to be reconnected. Same transaction as the status change."""
+    from app.services.notifications import notify_approvers
+
+    notify_approvers(
+        db,
+        workspace_id=account.workspace_id,
+        exclude_user_id=None,
+        kind="account.action_required",
+        title=f"{account.platform} account needs to be reconnected",
+        entity_id=account.id,
+        body="Publishing to this account is paused until it is reconnected.",
+    )
