@@ -28,6 +28,7 @@ from app.integrations.instagram.connector import REQUIRED_PERMISSIONS as INSTAGR
 from app.integrations.linkedin.connector import REQUIRED_SCOPES as LINKEDIN_PERMISSIONS
 from app.integrations.meta.facebook import REQUESTED_SCOPES as FACEBOOK_SCOPES
 from app.integrations.threads.connector import REQUIRED_PERMISSIONS as THREADS_PERMISSIONS
+from app.integrations.x.connector import REQUIRED_SCOPES as X_PERMISSIONS
 
 NOT_IMPLEMENTED = "NOT_IMPLEMENTED"
 NOT_CONFIGURED = "NOT_CONFIGURED"
@@ -81,7 +82,16 @@ SPECS: tuple[ProviderSpec, ...] = (
     ),
     ProviderSpec(Platform.YOUTUBE, "YouTube", (), (), "No connector."),
     ProviderSpec(Platform.TIKTOK, "TikTok", (), (), "No connector."),
-    ProviderSpec(Platform.X, "X (Twitter)", (), (), "No connector."),
+    ProviderSpec(
+        Platform.X,
+        "X (Twitter)",
+        ("x_client_id", "x_client_secret"),
+        tuple(X_PERMISSIONS),
+        "Text posts only, up to 280 characters. Pay-per-use: each create request is billed, and a post containing "
+        "a URL is billed at a higher rate. Media, replies, and quote posts are not implemented. Access tokens last "
+        "about 2 hours and refresh tokens rotate on use. Billing and rate limits are from third-party summaries and "
+        "must be confirmed in the X Developer Console. No live verification yet.",
+    ),
     ProviderSpec(Platform.BLUESKY, "Bluesky", (), (), "No connector. On hold."),
     ProviderSpec(Platform.MASTODON, "Mastodon", (), (), "No connector. On hold."),
     ProviderSpec(Platform.PINTEREST, "Pinterest", (), (), "No connector."),

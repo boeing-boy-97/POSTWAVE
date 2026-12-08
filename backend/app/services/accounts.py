@@ -40,6 +40,9 @@ def redirect_uri_for(platform: str) -> str:
     if platform == Platform.LINKEDIN and settings.linkedin_redirect_uri:
         # Must match exactly one of the Redirect URLs in the LinkedIn app's Auth settings.
         return settings.linkedin_redirect_uri
+    if platform == Platform.X and settings.x_redirect_uri:
+        # Must match exactly one of the callback URLs in the X app's OAuth 2.0 settings.
+        return settings.x_redirect_uri
     base = settings.public_api_url.rstrip("/")
     return f"{base}/api/oauth/{platform.lower()}/callback"
 
